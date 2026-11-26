@@ -12,6 +12,7 @@ import { renderPdfPages } from './pdf-pages.js';
 import { tmpdir } from 'node:os';
 import { deepseekCost } from './defs.js';
 import { becauseOf, classify, logAiError } from './ai-errors.js';
+import { GEMINI_CHAIN, GEMINI_MAIN, GEMINI_OLD, thinkingFor } from './gemini-compat.js';
 import { data, requestScope } from './store.js';
 import { addDeepseekSpend, deepseekOpen } from './usage.js';
 
@@ -37,7 +38,7 @@ export const provider = () => {
   return p === 'deepseek' && !deepseekFor() ? 'gemini' : p;
 };
 
-const MODELS = { gemini: 'gemini-3.8-flash', deepseek: 'deepseek-flash' };
+const MODELS = { gemini: GEMINI_MAIN, deepseek: 'deepseek-flash' }; // Gemini 4 Hydrogen since 2026-11-26
 const KEYS = { gemini: 'GEMINI_API_KEY', deepseek: 'DEEPSEEK_API_KEY' };
 
 export const aiReady = () => provider() === 'claude-code' || Boolean(process.env[KEYS[provider()]]);
@@ -46,7 +47,7 @@ export const CAN = { gemini: { image: true, audio: true }, deepseek: { image: fa
 // A photo or a recording goes to Gemini when the student's provider can't read it (mediaProvider).
 const mediaProvider = (p, kinds) => (kinds.every((k) => CAN[p]?.[k]) ? p : p !== 'claude-code' && !pin() && process.env.GEMINI_API_KEY ? 'gemini' : p);
 export const canRead = (kind) => aiReady() && Boolean(CAN[mediaProvider(provider(), [kind])]?.[kind]);
-const model = () => pin()?.name || process.env.AI_MODEL || MODELS[provider()];
+const model = () => { const m = pin()?.name || process.env.AI_MODEL || MODELS[provider()]; return GEMINI_OLD[m] || m; };
 // The model behind the next call, as stored with a shared solution ('opus', 'gemini-3.8-flash').
 export const modelInUse = () => (provider() === 'claude-code' ? (pin()?.name || process.env.CRUX_CLAUDE_MODEL || 'sonnet') : model());
 
@@ -83,14 +84,16 @@ function toGeminiSchema(s) {
 }
 
 // Scanned PDFs try a third Gemini model too: each model has its own quota, so one busy model rarely means all are.
-const GEMINI_OCR_CHAIN = ['gemini-3.8-flash', GEMINI_FALLBACK, 'gemini-2.5-flash'];
+const GEMINI_OCR_CHAIN = [...GEMINI_CHAIN, 'gemini-2.5-flash'];
+// Hydrogen is often busy: its chain carries on to 3.8 Flash and 3.5 Flash Lite; another pinned model has the lighter one.
+const geminiChain = (m) => (m === GEMINI_MAIN ? GEMINI_CHAIN : [m, GEMINI_FALLBACK]);
 
 async function geminiCall(schema, system, content, maxTokens, media = [], chain = null) {
   const key = process.env.GEMINI_API_KEY;
   const body = (m) => JSON.stringify({
     systemInstruction: { parts: [{ text: system }] },
     contents: [{ role: 'user', parts: [...media.map((m) => ({ inlineData: { mimeType: m.mime, data: m.data } })), { text: content }] }],
-    generationConfig: { responseMimeType: 'application/json', responseSchema: toGeminiSchema(schema), temperature: 0.2, maxOutputTokens: maxTokens },
+    generationConfig: { responseMimeType: 'application/json', responseSchema: toGeminiSchema(schema), temperature: 0.2, maxOutputTokens: maxTokens, ...thinkingFor(m) },
   });
   const run = async (m) => {
     const r = await fetchWithTimeout(`https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent`, {
@@ -110,7 +113,7 @@ async function geminiCall(schema, system, content, maxTokens, media = [], chain 
   // Busy/hung servers are common and short-lived: one go on the primary, then straight to the lighter model, so a
   // failure shows in about a minute rather than two.
   let last;
-  for (const [n, m] of (chain || [provider() === 'gemini' ? model() : MODELS.gemini, GEMINI_FALLBACK]).entries()) { // OCR uses Gemini whatever the provider
+  for (const [n, m] of (chain || geminiChain(provider() === 'gemini' ? model() : MODELS.gemini)).entries()) { // OCR uses Gemini whatever the provider
     if (n) await sleep(4000 * n);
     try { return await run(m); } catch (e) { last = e; if (!e.retryable) throw e; }
   }

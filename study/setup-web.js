@@ -84,7 +84,7 @@ const checks = {
     return { msg: red(`✗ Couldn't reach Supabase (${r.status || r.body}).`), tables: null };
   },
   gemini: async (key) => {
-    const r = await call('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash', { headers: { 'x-goog-api-key': key } });
+    const r = await call('https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen', { headers: { 'x-goog-api-key': key } });
     return r.ok ? green('✓ Gemini key works.') : red(`✗ Gemini didn't accept the key (${r.status}). aistudio.google.com → Get API key.`);
   },
   deepseek: async (key) => {

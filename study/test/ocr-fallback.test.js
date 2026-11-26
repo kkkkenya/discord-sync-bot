@@ -14,7 +14,7 @@ const withEnv = async (vars, fn) => {
 test('Gemini answers: its text is used, tidied, and Claude is not asked', async () => {
   await withEnv({ GEMINI_API_KEY: 'g', VERCEL: undefined, CLAUDE_BIN: 'claude' }, async () => {
     let asked = 0;
-    const out = await ocrPdf(Buffer.from('%PDF'), { gemini: async (schema, sys, content, max, media, chain) => { assert.equal(chain.length, 3, 'three Gemini models'); return { text: ' Q1  (a)\n Define ' }; }, claude: async () => { asked++; return { text: 'x' }; } });
+    const out = await ocrPdf(Buffer.from('%PDF'), { gemini: async (schema, sys, content, max, media, chain) => { assert.equal(chain.length, 4, 'four Gemini models: Hydrogen, 3.8 Flash, 3.5 Flash Lite, 2.5 Flash'); return { text: ' Q1  (a)\n Define ' }; }, claude: async () => { asked++; return { text: 'x' }; } });
     assert.deepEqual(out, { text: 'Q1 (a) Define' });
     assert.equal(asked, 0);
   });

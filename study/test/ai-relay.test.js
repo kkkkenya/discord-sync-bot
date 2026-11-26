@@ -40,11 +40,11 @@ test('DeepSeek first: every plan lists DeepSeek Flash first, as its fallback, an
     const live = modelsFor(tier).map((m) => m.id);
     assert.equal(live[0], 'deepseek-flash', tier);
     assert.equal(PLANS[tier].fallback ?? PLANS[tier].models[0], 'deepseek-flash', tier);
-    assert.ok(live.includes('gemini-3.8-flash'), tier);
+    assert.ok(live.includes('gemini-4-hydrogen'), tier);
   }
-  assert.deepEqual(modelsFor('basic').map((m) => m.id), ['deepseek-flash', 'gemini-3.8-flash']);
+  assert.deepEqual(modelsFor('basic').map((m) => m.id), ['deepseek-flash', 'gemini-4-hydrogen']);
   assert.doesNotMatch(modelsFor('basic')[0].name, /busy/);
-  assert.deepEqual(modelsFor('premium').map((m) => m.id), ['deepseek-flash', 'gemini-3.8-flash']); // GLM paused (2026-11-18)
+  assert.deepEqual(modelsFor('premium').map((m) => m.id), ['deepseek-flash', 'gemini-4-hydrogen']); // GLM paused (2026-11-18)
   assert.ok(modelsFor('vvip').some((m) => m.id === 'deepseek-v4-pro'));
   assert.deepEqual(modelsFor('none'), []);
   assert.deepEqual([PLANS.basic.perDay, PLANS.premium.perDay, PLANS.vvip.perDay], [15, 40, 80]);
@@ -105,9 +105,9 @@ test('H3: DeepSeek out of credit: Gemini answers on its own, and the student is 
   const { store, writes } = setup();
   const r = await relay(...req('basic', { model: 'deepseek-flash', messages: [] }), { store, fetchImpl: byModel({ 'deepseek-flash': [402, '{"error":{"message":"Insufficient Balance"}}'] }, seen), now: () => NOW, env: ENV });
   assert.equal(r.status, 200);
-  assert.deepEqual(seen.map((x) => x.body.model), ['deepseek-flash', 'gemini-3.8-flash']);
-  assert.equal(r.headers.get('x-crux-model'), 'gemini-3.8-flash');
-  assert.equal(r.headers.get('x-crux-note'), 'DeepSeek Flash is out of credit, so Gemini 3.8 Flash answered.');
+  assert.deepEqual(seen.map((x) => x.body.model), ['deepseek-flash', 'gemini-4-hydrogen']);
+  assert.equal(r.headers.get('x-crux-model'), 'gemini-4-hydrogen');
+  assert.equal(r.headers.get('x-crux-note'), 'DeepSeek Flash is out of credit, so Gemini 4 Hydrogen answered.');
   assert.equal(writes.at(-1).answers, 1, 'one answer counted');
 });
 
@@ -115,12 +115,12 @@ test('H3: every model fails: one plain sentence, the action, no key and no raw p
   const seen = [];
   const { store } = setup();
   const leak = '{"error":{"message":"Authentication Fails, Your api key: d is invalid"}}';
-  const r = await relay(...req('basic', { model: 'deepseek-flash', messages: [] }), { store, fetchImpl: byModel({ 'deepseek-flash': [401, leak], 'gemini-3.8-flash': [503, 'overloaded'], 'gemini-3.5-flash-lite': [503, 'overloaded'] }, seen), now: () => NOW, env: { GEMINI_API_KEY: 'g-secret-key-123', DEEPSEEK_API_KEY: 'd-secret-key-456' } });
+  const r = await relay(...req('basic', { model: 'deepseek-flash', messages: [] }), { store, fetchImpl: byModel({ 'deepseek-flash': [401, leak], 'gemini-4-hydrogen': [503, 'overloaded'], 'gemini-3.8-flash': [503, 'overloaded'], 'gemini-3.5-flash-lite': [503, 'overloaded'] }, seen), now: () => NOW, env: { GEMINI_API_KEY: 'g-secret-key-123', DEEPSEEK_API_KEY: 'd-secret-key-456' } });
   assert.equal(r.status, 503);
   const e = await errorOf(r);
   assert.equal(e.code, 'busy');
   assert.equal(e.action, 'switch');
-  assert.match(e.message, /^Gemini 3\.8 Flash is busy right now\./);
+  assert.match(e.message, /^Gemini 4 Hydrogen is busy right now\./);
   assert.doesNotMatch(JSON.stringify(e), /secret|Authentication|api key/);
 });
 
@@ -135,7 +135,7 @@ test('H3: the student\'s own doing is not switched: context too long, refused co
 });
 
 test('H3: a rate limit passes on how long to wait', async () => {
-  const r = await relay(...req('basic', { model: 'deepseek-flash', messages: [] }), { store: setup().store, fetchImpl: byModel({ 'deepseek-flash': [429, 'slow down', { 'retry-after': '120' }], 'gemini-3.8-flash': [429, 'slow down', { 'retry-after': '300' }], 'gemini-3.5-flash-lite': [429, 'slow down', { 'retry-after': '300' }] }), now: () => NOW, env: ENV });
+  const r = await relay(...req('basic', { model: 'deepseek-flash', messages: [] }), { store: setup().store, fetchImpl: byModel({ 'deepseek-flash': [429, 'slow down', { 'retry-after': '120' }], 'gemini-4-hydrogen': [429, 'slow down', { 'retry-after': '300' }], 'gemini-3.8-flash': [429, 'slow down', { 'retry-after': '300' }], 'gemini-3.5-flash-lite': [429, 'slow down', { 'retry-after': '300' }] }), now: () => NOW, env: ENV });
   assert.equal(r.status, 429);
   assert.equal(r.headers.get('retry-after'), '300');
   assert.match((await errorOf(r)).message, /Wait 5 minutes/);
@@ -146,7 +146,7 @@ test('H3: a network failure and a timeout move on to the next model', async () =
   const fetchImpl = async (url, init) => { const b = JSON.parse(init.body); seen.push(b.model); if (b.model === 'deepseek-flash') throw new TypeError('fetch failed'); return new Response('{"choices":[]}', { status: 200 }); };
   const r = await relay(...req('basic', { model: 'deepseek-flash', messages: [] }), { store: setup().store, fetchImpl, now: () => NOW, env: ENV });
   assert.equal(r.status, 200);
-  assert.match(r.headers.get('x-crux-note'), /couldn't be reached, so Gemini 3\.8 Flash answered/);
+  assert.match(r.headers.get('x-crux-note'), /couldn't be reached, so Gemini 4 Hydrogen answered/);
 });
 
 test('H3: a stream cut off mid-reply ends with a plain error chunk the client reads', async () => {

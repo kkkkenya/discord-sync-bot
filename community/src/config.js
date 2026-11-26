@@ -3,7 +3,7 @@
 export { GUILD_ID } from '../../lib/config.js';
 
 export const CHANNEL = '1300097451725819925'; // #general-chat: everything is posted here
-export const MODEL = 'gemini-3.8-flash';       // Google's current stable Flash model
+export const MODEL = 'gemini-4-hydrogen';      // Gemini 4 Hydrogen (owner, 2026-11-26); busy → 3.8 Flash → 3.5 Flash Lite
 
 // Daily posts, Nairobi time. They're sent by GitHub Actions (.github/workflows/community-posts.yml), so they go out
 // even when the PC is off; a late or missed run catches up on anything still due that day.

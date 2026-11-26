@@ -11,11 +11,14 @@ import { revealLine, tipFor, tipPost } from './crux.js';
 const LETTERS = ['🇦', '🇧', '🇨', '🇩'];
 const NONE = { parse: [] };
 const pick = (list) => list[Math.floor(Math.random() * list.length)];
+// Owner, 2026-11-26: no ** in daily posts. Where they showed they came through as literal asterisks (AI text with
+// stray or unbalanced **, titles with spaces next to the stars, thread names), so posts are plain text throughout.
+export const plain = (text) => String(text ?? '').replace(/\*\*/g, '').replace(/^#{1,3}\s+/gm, '');
 
 async function post(content, threadName, question, allowed = NONE) {
-  const msg = await discord('POST', `/channels/${CHANNEL}/messages`, { content: content.slice(0, 2000), allowed_mentions: allowed });
-  const thread = await discord('POST', `/channels/${CHANNEL}/messages/${msg.id}/threads`, { name: threadName.slice(0, 95), auto_archive_duration: 1440 });
-  await discord('POST', `/channels/${thread.id}/messages`, { content: `💬 ${question}`, allowed_mentions: NONE });
+  const msg = await discord('POST', `/channels/${CHANNEL}/messages`, { content: plain(content).slice(0, 2000), allowed_mentions: allowed });
+  const thread = await discord('POST', `/channels/${CHANNEL}/messages/${msg.id}/threads`, { name: plain(threadName).slice(0, 95), auto_archive_duration: 1440 });
+  await discord('POST', `/channels/${thread.id}/messages`, { content: `💬 ${plain(question)}`, allowed_mentions: NONE });
   return { msg, thread };
 }
 
@@ -42,7 +45,7 @@ export async function trivia() {
   const order = [0, 1, 2, 3].sort(() => Math.random() - 0.5); // so the answer isn't always the same letter
   const choices = order.map((n) => q.choices[n]);
   const { msg, thread } = await post(
-    [`🧠 **Engineering trivia · ${unit.codes[0]} ${unit.title}**`, '', q.question.slice(0, 900), '',
+    [`🧠 Engineering trivia · ${unit.codes[0]} ${unit.title}`, '', q.question.slice(0, 900), '',
       ...choices.map((c, n) => `${LETTERS[n]} ${c.slice(0, 150)}`), '', '_React with your answer (one letter only). Answer and working at 4 pm._'].join('\n'),
     `Trivia: ${unit.title}`, q.discussion,
   );
@@ -63,9 +66,9 @@ export async function reveal() {
   }
   const right = [...voters].filter(([, v]) => v.length === 1 && v[0] === t.answer).map(([id]) => id); // one letter only
   await discord('POST', `/channels/${t.threadId}/messages`, {
-    content: [`✅ **Answer: ${LETTERS[t.answer]} ${t.choices[t.answer]}**`, t.explanation, '',
+    content: plain([`✅ Answer: ${LETTERS[t.answer]} ${t.choices[t.answer]}`, t.explanation, '',
       voters.size ? `${right.length} of ${voters.size} got it.${right.length ? ` 🎉 ${right.slice(0, 15).map((id) => `<@${id}>`).join(' ')}` : ''}` : 'Nobody answered this one. Tomorrow!',
-      ...(t.unit ? ['', revealLine(t.unit)] : [])].join('\n').slice(0, 2000),
+      ...(t.unit ? ['', revealLine(t.unit)] : [])].join('\n')).slice(0, 2000),
     allowed_mentions: { users: right.slice(0, 15) },
   });
   await store('trivia', { ...t, revealed: true });
@@ -80,7 +83,7 @@ export async function video() {
     `Engineering students will see this YouTube video in the server chat.\nChannel: ${v.channel}\nTitle: ${v.title}\nDescription: ${v.description}\n\nhook: one or two sentences on why it's worth watching, linking it to what KU engineering students study (name the unit topic if one fits). discussion: one question that gets people debating or explaining it. Don't repeat the title.`,
     { type: 'OBJECT', properties: { hook: { type: 'STRING' }, discussion: { type: 'STRING' } }, required: ['hook', 'discussion'] },
   );
-  await post(`🎬 **${v.channel}: ${v.title}**\n${p.hook}\nhttps://youtu.be/${v.id}`, `Video: ${v.title}`, p.discussion);
+  await post(`🎬 ${v.channel}: ${v.title}\n${p.hook}\nhttps://youtu.be/${v.id}`, `Video: ${v.title}`, p.discussion);
   await remember('videos', v.id);
 }
 
@@ -99,7 +102,7 @@ export async function paper() {
   if (!papers.length) return;
   const p = await choose(papers, `These are new research papers. Pick the ONE that ${dept.name} Engineering undergraduates at KU would find most interesting and could follow (practical results, a clever method, or something tied to their units), then write about it for them.`);
   const a = papers[p.index] || papers[0];
-  await post(`📄 <@&${dept.role}> **Research paper of the day for ${dept.name}**\n**${a.title}**\n${p.summary}\n${a.link}`,
+  await post(`📄 <@&${dept.role}> Research paper of the day for ${dept.name}\n📌 ${a.title.replace(/\s+/g, ' ')}\n${p.summary}\n${a.link}`,
     `Paper: ${a.title}`, p.discussion, { roles: [dept.role] });
   await remember('links', a.link);
 }
@@ -112,7 +115,7 @@ export async function news() {
   let a;
   for (const x of [items[p.index], ...items].filter(Boolean)) if (await opens(x.link)) { a = x; break; }
   if (!a) return;
-  await post(`📰 **${a.title}** (${a.source})\n${p.summary}\n${a.link}`, `News: ${a.title}`, p.discussion);
+  await post(`📰 ${a.title} (${a.source})\n${p.summary}\n${a.link}`, `News: ${a.title}`, p.discussion);
   await remember('links', a.link);
 }
 

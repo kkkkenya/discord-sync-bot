@@ -14,18 +14,21 @@ How you talk:
 - No @everyone or @here, ever.
 ${CRUX_FACTS}`;
 
+const STEADY = 'gemini-3.8-flash'; // Hydrogen is often "experiencing high demand"
 const FALLBACK = 'gemini-3.5-flash-lite'; // used when the main model is overloaded
 const BUSY = [429, 500, 502, 503, 504];
 
 async function call(body) {
   let r; let data;
   // Busy servers are common and short-lived: retry twice, then once more on the lighter model.
-  for (const [n, model] of [MODEL, MODEL, MODEL, FALLBACK].entries()) {
+  for (const [n, model] of [MODEL, MODEL, STEADY, FALLBACK].entries()) {
     if (n) await new Promise((ok) => setTimeout(ok, 5000 * n));
+    // Gemini 4 thinks on HIGH unless told, and the thinking counts toward maxOutputTokens
+    const config = /^gemini-4/.test(model) ? { ...body.generationConfig, thinkingConfig: { thinkingLevel: 'LOW' } } : body.generationConfig;
     r = await fetch(`${URL_BASE}/${model}:generateContent`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
-      body: JSON.stringify(body),
+      body: JSON.stringify({ ...body, generationConfig: config }),
     });
     data = await r.json().catch(() => ({}));
     if (!BUSY.includes(r.status)) break;
@@ -43,9 +46,11 @@ export const ask = (history, system = PERSONA) => call({
   generationConfig: { maxOutputTokens: 2048, temperature: 0.8 },
 });
 
+// Daily posts (askJson) are plain text: Discord showed stray ** literally (owner, 2026-11-26).
+const PLAIN = '\nEvery string you write is plain text: no markdown, no ** for bold, no headings.';
 export async function askJson(prompt, schema, system = PERSONA) {
   const text = await call({
-    systemInstruction: { parts: [{ text: system }] },
+    systemInstruction: { parts: [{ text: system + PLAIN }] },
     contents: [{ role: 'user', parts: [{ text: prompt }] }],
     generationConfig: { responseMimeType: 'application/json', responseSchema: schema, temperature: 0.9 },
   });

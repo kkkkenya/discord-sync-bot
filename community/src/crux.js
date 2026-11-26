@@ -33,5 +33,5 @@ export function tipFor(day) {
   return TIPS[n % TIPS.length];
 }
 
-export const tipPost = (tip) => [`💡 **Crux tip: ${tip.title}**`, tip.body, `<${CRUX_URL}>`].join('\n');
+export const tipPost = (tip) => [`💡 Crux tip: ${tip.title}`, tip.body, `<${CRUX_URL}>`].join('\n');
 export const revealLine = (unitCode) => (unitCode ? `📚 More ${unitCode} questions, sorted by topic, in Crux: <${CRUX_URL}>` : '');

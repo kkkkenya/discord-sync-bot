@@ -64,6 +64,7 @@ export default function UnitNotes(props) {
         {busy && <div className="progress" aria-hidden="true"><span style={{ width: `${progress ? (100 * progress.done) / progress.total : 5}%` }} /></div>}
         {lib?.note && <p className="row-sub">{lib.note}</p>}
       </div>
+      <a className="btn plain explore" href="#/files/explore">Explore files from other units</a>
       <AddToHub unit={unit} notify={props.notify} />
       {files.length > 0 && (
         <div className="list">

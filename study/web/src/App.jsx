@@ -23,6 +23,7 @@ import Teach from './Teach.jsx';
 import Today from './Today.jsx';
 import Units from './Units.jsx';
 import UnitNotes from './UnitNotes.jsx';
+import HubFiles from './HubFiles.jsx';
 import UnitPapers from './UnitPapers.jsx';
 import UnitSchemes from './UnitSchemes.jsx';
 import UnitTopics from './UnitTopics.jsx';
@@ -255,6 +256,8 @@ export default function App({ user }) {
       );
     } else if (page === 'units') {
       content = <Units {...props} />;
+    } else if (page === 'files') {
+      content = <HubFiles {...props} explore={r.rest[0] === 'explore'} />;
     } else if (page === 'practise') {
       const mode = MODES.some((m) => m.id === r.rest[0]) ? r.rest[0] : 'questions';
       content = (

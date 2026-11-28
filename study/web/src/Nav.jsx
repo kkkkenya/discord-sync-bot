@@ -7,11 +7,12 @@ import { onSync, push } from './sync.js';
 const TABS = [
   { id: 'today', label: 'Today' },
   { id: 'units', label: 'Units' },
+  { id: 'files', label: 'Files' },
   { id: 'practise', label: 'Practise' },
   { id: 'insights', label: 'Insights' },
 ];
 const ACTIONS = [
-  ['Today', href('today')], ['Units', href('units')], ['Practise questions', href('practise', 'questions')],
+  ['Today', href('today')], ['Units', href('units')], ['Hub files', href('files')], ['Practise questions', href('practise', 'questions')],
   ['Explain it', href('practise', 'explain')], ['Timed paper', href('practise', 'timed')], ['Insights', href('insights')],
   ['Focus timer', href('focus')], ['Prompt builder', href('deeper')], ['Settings', href('settings')], ['Wallpaper', href('settings')], ['Import notes', href('settings')], ['Export my data', href('settings')],
 ];

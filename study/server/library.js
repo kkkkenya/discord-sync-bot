@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { CALENDAR, GUILD_ID } from '../../lib/config.js';
 import { db, enc } from '../../lib/db.js';
 import { catalogue } from './cohort.js';
+import { groupByUnit, searchParams, SEARCH_LIMIT } from './hub-files.js';
 
 const lib = (file) => JSON.parse(readFileSync(new URL(`../../lib/${file}`, import.meta.url), 'utf8'));
 export const ALL_UNITS = catalogue(lib('units.json'), lib('threads.json'));
@@ -27,8 +28,20 @@ export async function filesFor(code) {
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return { files: hit.files };
   const codes = ALL_UNITS.find((u) => u.codes.includes(code))?.codes || [code];
   const rows = await db.select('files', `select=id,name,kind,size,channel_id,message_id,created_at&unit_code=in.(${codes.map((c) => `"${enc(c)}"`).join(',')})&order=name`);
-  // paper: a past paper, CAT or test (by the uploader's kind, or by name for files posted by hand)
-  const files = rows.map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.size || null, channel_id: f.channel_id, message_id: f.message_id, url: link(f), paper: f.kind === 'paper' || /(?<![a-z])(cats?|exams?|papers?|tests?|quiz)(?![a-z])/i.test(f.name) }));
+  const files = rows.map(shapeFile);
   cache.set(code, { at: Date.now(), files });
   return { files };
+}
+
+// paper: a past paper, CAT or test (by the uploader's kind, or by name for files posted by hand)
+export const shapeFile = (f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.size || null, unit: f.unit_code || undefined, channel_id: f.channel_id, message_id: f.message_id, url: link(f), paper: f.kind === 'paper' || /(?<![a-z])(cats?|exams?|papers?|tests?|quiz)(?![a-z])/i.test(f.name) });
+
+// Every hub file whose name or unit code has all the words in `q`, grouped by unit (the Hub files page).
+export async function searchFiles(q, { select = null } = {}) {
+  const params = searchParams(q);
+  if (!params) return { units: [], total: 0 };
+  if (!select && !(process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY)) return { units: [], total: 0, note: 'Supabase keys missing in pc/.env' };
+  const rows = await (select || ((t, p) => db.select(t, p)))('files', params);
+  const titles = new Map(ALL_UNITS.flatMap((u) => u.codes.map((c) => [c, u.title])));
+  return { units: groupByUnit(rows.map(shapeFile), (c) => titles.get(c)), total: rows.length, more: rows.length >= SEARCH_LIMIT };
 }

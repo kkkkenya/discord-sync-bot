@@ -5,7 +5,7 @@ import { aiReady, canRead, clamp, provider } from './ai.js';
 import { makeQuestions, makeStudyMaterial, mapQuestions, markAnswers, suggestSubtopics, suggestTopics, transcribe } from './brain.js';
 import { checkMedia, saveUpload } from './uploads.js';
 import { LOCAL_TYPES, addLocalFile, bookExamples, contextFor, ensureLibrary, library, libraryMeta, localFiles, outlineContext, prepareUnit, remote, removeLocalFile } from './ingest.js';
-import { ALL_UNITS, calendar, filesFor, nextAssessment } from './library.js';
+import { ALL_UNITS, calendar, filesFor, nextAssessment, searchFiles } from './library.js';
 import { COURSES, cohortUnits, courses, validCohort } from './cohort.js';
 import { ERROR_TYPES, LEARNER, PUBLIC_ROOMS, STAGES, TBA } from './defs.js';
 import { stageMix, validStage } from './stages.js';
@@ -161,6 +161,8 @@ const routes = {
     const sent = owner ? await dm(owner, askText(unit, paper.name, ctx.user.name)) : false;
     return { asked: true, sent };
   },
+  // The Hub files page: every hub file whose name or unit code has all the typed words, grouped by unit.
+  'GET /api/hubfiles': (q) => searchFiles(q.get('q')),
   // A unit's server files merged with the ingested context-library cache (sync status + extracted text).
   'GET /api/library': async (q) => {
     const unit = q.get('unit');

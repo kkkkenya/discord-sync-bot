@@ -21,6 +21,7 @@ const P = {
   edit: <path d="M4 20h4L19 9l-4-4L4 16z" />,
   check: <><circle cx="12" cy="12" r="8.5" /><path d="M8.5 12.2l2.4 2.4 4.6-5" /></>,
   prompt: <><path d="M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H10l-4 3.5v-3.5h0a1.5 1.5 0 0 1-1.5-1.5z" /><path d="M8.5 9h7M8.5 12h4.5" /></>,
+  files: <><path d="M8 5.5h6l4 4v11H8z" /><path d="M14 5.5v4h4M5.5 8v13.5h9" /></>,
   file: <><path d="M7 3.5h7l4 4v13H7z" /><path d="M14 3.5v4h4" /></>,
   pin: <><path d="M9 4.5h6l-1 5 3 3H7l3-3z" /><path d="M12 12.5v7" /></>,
   copy: <><rect x="8.5" y="8.5" width="11" height="11" rx="1.8" /><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5" /></>,

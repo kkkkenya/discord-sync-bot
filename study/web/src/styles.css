@@ -1189,3 +1189,14 @@ body:has(.focusbar) .donebar { bottom: calc(14px + var(--tabs) + 8px + 10px + 60
 .sql-table { border-collapse: collapse; width: 100%; font: 400 var(--t-s)/1.4 var(--mono); }
 .sql-table th, .sql-table td { padding: 6px 10px; border-bottom: 1px solid var(--separator); text-align: left; white-space: nowrap; }
 .sql-table th { position: sticky; top: 0; background: var(--surface-2); font-weight: 650; }
+
+/* Hub files page (HubFiles.jsx) */
+.explore { align-self: flex-start; }
+.hubunit > summary { gap: var(--s3); }
+.hubunit > summary .row-sub { font-weight: 400; }
+.hubunit[open] > summary { margin-bottom: var(--s2); }
+.hubfile .toolbar { flex-wrap: wrap; justify-content: flex-end; }
+@media (max-width: 560px) {
+  .hubfile { flex-wrap: wrap; }
+  .hubfile .toolbar { width: 100%; justify-content: flex-start; }
+}

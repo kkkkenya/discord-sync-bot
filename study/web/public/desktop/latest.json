@@ -1,8 +1,8 @@
 {
-  "version": "0.8.1",
+  "version": "0.9.0",
   "url": "https://github.com/kkkkenya/crux-desktop/releases/latest/download/Crux-Setup.exe",
-  "notes": "Gemini 4 Hydrogen, PDFs DeepSeek can read, easier files and renaming.",
-  "released": "2026-11-26",
+  "notes": "Figures Crux draws and checks, code the tutor runs before showing it, and steadier hub files.",
+  "released": "2026-11-29",
   "patch": {
     "version": "0.8.1",
     "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.8.1/crux-harness-server-0.8.1.zip",
@@ -12,10 +12,10 @@
     "sig": "KUeUUvIaW67cpU4y0L0xqf+fn6ffmOm/idIKW6NGiEGx0vL/mWRSWnriEvO7SdE0ZwxqdfnRQ3AQjPE8Vv6IDA=="
   },
   "installer": {
-    "version": "0.8.0",
-    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.8.0/Crux-Setup.exe",
-    "sha256": "d7070f110bc52f36cc0c830ae5f692faa64824972cd171978feb4a4783151806",
-    "size": 204341081,
-    "sig": "4W39FRG3fHgxY8W8C4jBUDRRI1Tr2Np3qZ+O4va8zWASz6Zb1LjBh+iLtL4uqoIG2eR7eyVuLULiyvX7cKSQDQ=="
+    "version": "0.9.0",
+    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.9.0/Crux-Setup.exe",
+    "sha256": "67fd11249451493aa0bd0f263ec2ef1e49a28a3c0f9d5f76017d98c0346d9a9d",
+    "size": 214758030,
+    "sig": "5UaWqZXdSBFH3PEmSEKguv5E+NjdVfkm9qXRoXQspjyRtXPwuXYOJR4tymkJ9Dzef95qBKwwHp4yv6p8dAY2AA=="
   }
 }

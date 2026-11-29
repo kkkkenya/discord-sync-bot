@@ -17,9 +17,11 @@ export async function downloadLink(user, fileId, { lookup = (id) => db.select('f
   if (!file) throw Object.assign(new Error('That file is no longer on the hub.'), { status: 404 });
   // A marking scheme is never counted: students open them to check their own work (schemes.js freeScheme).
   if (freeScheme(file)) return { url: await link(file), name: file.name, left: null };
+  // Resolve the link first: a link that fails to resolve (Discord down, message gone) must not use up a download.
+  const url = await link(file);
   const used = await bump(user, 'download');
   if (!used.ok) throw Object.assign(new Error('download-limit'), { status: 429, resetsAt: resetsAt() });
-  return { url: await link(file), name: file.name, left: Number.isFinite(used.limit) ? used.limit - used.used : null };
+  return { url, name: file.name, left: Number.isFinite(used.limit) ? used.limit - used.used : null };
 }
 
 async function freshLink(file) {

@@ -30,6 +30,14 @@ test('a missing file is a 404 and costs nothing', async () => {
   assert.equal((await downloadLink(basic, '1', deps)).left, 1);
 });
 
+test('a link that fails to resolve is not counted', async () => {
+  resetUsageForTests();
+  const basic = { id: 'b3', tier: 'basic' };
+  const broken = { ...deps, link: async () => { throw Object.assign(new Error('gone'), { status: 502 }); } };
+  for (let i = 0; i < 3; i++) await assert.rejects(downloadLink(basic, '1', broken), (e) => e.status === 502);
+  assert.equal((await downloadLink(basic, '1', deps)).left, 1); // all of the day's downloads are still there
+});
+
 test('the count resets at Nairobi midnight', () => {
   assert.equal(resetsAt(new Date('2026-11-01T20:59:00Z')), '2026-11-01T21:00:00.000Z'); // 23:59 in Nairobi
   assert.equal(resetsAt(new Date('2026-11-01T21:00:00Z')), '2026-11-02T21:00:00.000Z'); // 00:00 next day

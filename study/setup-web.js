@@ -93,6 +93,15 @@ const checks = {
     const b = r.body.balance_infos?.[0];
     return green(`✓ DeepSeek key works. Balance: ${b ? `${b.total_balance} ${b.currency}` : 'unknown'}.`);
   },
+  // One tiny call each, only when the owner runs this script: the models list is free, so no tokens are spent.
+  anthropic: async (key) => {
+    const r = await call('https://api.anthropic.com/v1/models?limit=1', { headers: { 'x-api-key': key, 'anthropic-version': '2026-10-21' } });
+    return r.ok ? green('✓ Anthropic key works.') : red(`✗ Anthropic didn't accept the key (${r.status}). platform.claude.com → API keys.`);
+  },
+  openai: async (key) => {
+    const r = await call('https://api.openai.com/v1/models', { headers: { Authorization: `Bearer ${key}` } });
+    return r.ok ? green('✓ OpenAI key works.') : red(`✗ OpenAI didn't accept the key (${r.status}). platform.openai.com → API keys.`);
+  },
   glm: async (key) => {
     const r = await call('https://api.z.ai/api/paas/v4/models', { headers: { Authorization: `Bearer ${key}` } });
     return r.ok ? green('✓ GLM key works.') : red(`✗ z.ai didn't accept the GLM key (${r.status}). z.ai → API keys.`);
@@ -153,7 +162,19 @@ if (env.DEEPSEEK_API_KEY) console.log(await checks.deepseek(env.DEEPSEEK_API_KEY
 env.GLM_API_KEY = await ask('GLM API key from z.ai (optional, hosted models for Mimosa and Acrux)', { secret: true, current: env.GLM_API_KEY });
 if (env.GLM_API_KEY) console.log(await checks.glm(env.GLM_API_KEY));
 
-const KEYS = ['OWNER_ID', 'DISCORD_TOKEN', 'CRUX_DISCORD_CLIENT_ID', 'CRUX_DISCORD_CLIENT_SECRET', 'CRUX_SESSION_SECRET', 'CRON_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'GEMINI_API_KEY', 'DEEPSEEK_API_KEY', 'GLM_API_KEY'];
+console.log(dim('\n5b. Paid models (optional): Claude and ChatGPT for the owner plan. They stay off until a monthly cap is set.'));
+env.ANTHROPIC_API_KEY = await ask('Anthropic API key (optional)', { secret: true, current: env.ANTHROPIC_API_KEY });
+if (env.ANTHROPIC_API_KEY) console.log(await checks.anthropic(env.ANTHROPIC_API_KEY));
+env.OPENAI_API_KEY = await ask('OpenAI API key (optional)', { secret: true, current: env.OPENAI_API_KEY });
+if (env.OPENAI_API_KEY) console.log(await checks.openai(env.OPENAI_API_KEY));
+if (env.ANTHROPIC_API_KEY || env.OPENAI_API_KEY) {
+  env.CRUX_MONTHLY_USD_CAP = await ask('Monthly spend cap for all students, in USD (paid models stop at it; empty keeps them off)', { current: env.CRUX_MONTHLY_USD_CAP });
+  env.CRUX_STUDENT_DAILY_USD = await ask('Per-student daily cap, in USD (default 1)', { current: env.CRUX_STUDENT_DAILY_USD });
+  env.CRUX_CLAUDE_CACHE_TTL = await ask('Claude cache time: 5m (cheaper writes) or 1h (survives pauses; default 5m)', { current: env.CRUX_CLAUDE_CACHE_TTL });
+  if (!Number(env.CRUX_MONTHLY_USD_CAP)) todo.push('Set a monthly spend cap (run setup-web.bat again): without it Claude and ChatGPT stay off.');
+}
+
+const KEYS = ['OWNER_ID', 'DISCORD_TOKEN', 'CRUX_DISCORD_CLIENT_ID', 'CRUX_DISCORD_CLIENT_SECRET', 'CRUX_SESSION_SECRET', 'CRON_SECRET', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY', 'GEMINI_API_KEY', 'DEEPSEEK_API_KEY', 'GLM_API_KEY', 'ANTHROPIC_API_KEY', 'OPENAI_API_KEY', 'CRUX_MONTHLY_USD_CAP', 'CRUX_STUDENT_DAILY_USD', 'CRUX_CLAUDE_CACHE_TTL'];
 writeFileSync(ENV, ['# Crux settings. Made by setup-web.js; run it again to change anything. Git-ignored: never commit or share it.',
   ...KEYS.map((k) => `${k}=${env[k] || ''}`), `PORT=${env.PORT || 5190}`, ''].join('\n'));
 console.log(green('\n✓ Saved study/.env'));

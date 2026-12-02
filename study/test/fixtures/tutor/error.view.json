@@ -1,0 +1,42 @@
+{
+  "id": "fixture",
+  "kind": "teach",
+  "title": "Shear force",
+  "messages": [
+    {
+      "id": "msg_mx6e1uid_277da928",
+      "role": "user",
+      "content": "hello",
+      "timestamp": 1796231825077
+    },
+    {
+      "role": "assistant",
+      "content": [],
+      "api": "faux:1796231825077:po610ghhra",
+      "provider": "faux",
+      "model": "faux-1",
+      "usage": {
+        "input": 8062,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 8062,
+        "totalTokens": 16124,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "error",
+      "errorMessage": "The tutor couldn't answer just now. Send your message again.",
+      "timestamp": 1796231825077,
+      "thinkingLevel": "off",
+      "id": "msg_mx6e1uih_97299de3"
+    }
+  ],
+  "tree": null,
+  "running": false,
+  "answersLeft": 14
+}

@@ -8,27 +8,35 @@
   },
   "scripts": {
     "dev": "node tools/dev.js",
-    "build": "vite build",
+    "build": "node tools/build-tutor.js && vite build",
     "start": "vite build && node server/index.js",
-    "test": "node --test \"test/*.test.js\" \"server/*.test.js\""
+    "test": "node --test \"test/*.test.js\" \"test/units/*.test.js\" \"server/*.test.js\""
   },
   "dependencies": {
+    "@earendil-works/pi-agent-core": "^1.4.0",
+    "@earendil-works/pi-ai": "^1.4.0",
     "@micropython/micropython-webassembly-pyscript": "^1.29.0-6",
+    "@vercel/functions": "^3.12.0",
     "dotenv": "^18.0.9",
     "jszip": "^3.10.2",
     "katex": "0.19.0",
     "mammoth": "^1.13.0",
+    "marked": "^18.4.0",
+    "mermaid": "^12.4.1",
     "pdfjs-dist": "^4.10.38",
-    "sql.js": "^1.13.0"
+    "sql.js": "^1.13.0",
+    "typebox": "^1.4.7"
   },
   "devDependencies": {
     "@fontsource-variable/fraunces": "5.3.0",
     "@fontsource-variable/manrope": "5.3.0",
     "@vitejs/plugin-react": "^6.1.2",
     "axe-core": "4.14.0",
+    "esbuild": "^0.28.2",
     "playwright-core": "1.64.1",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "tsx": "^4.23.15",
     "vite": "^8.3.5"
   }
 }

@@ -1,5 +1,6 @@
 // The whole Crux API as one Vercel function: /api/* and /auth/* are rewritten here (study/vercel.json).
 // Each request loads the signed-in student's document, runs the route with it as `data`, and saves it once.
+import { waitUntil as vercelWaitUntil } from '@vercel/functions';
 import { db } from '../../lib/db.js';
 import { authRoute, avatarOf, memberOf, readSession, RECHECK_MS, rememberUser, sessionCookie, tierFor } from '../server/auth.js';
 import { runBackup, supabaseStorage } from '../server/backup.js';
@@ -11,8 +12,11 @@ import { nairobiDay } from '../server/plan.js';
 import { dispatch } from '../server/routes.js';
 import { cleanRooms, ROOM_PATHS, roomsRoute } from '../server/rooms-routes.js';
 import { HUB_PATHS, hubRoute } from '../server/hub-desk-routes.js';
+import { evidenceRecorder, makeTutorRoutes, TUTOR_PATHS } from '../server/tutor-routes.js';
 import { VERSION } from '../server/store.js';
 
+// keeps a tutor turn alive after the phone drops (Vercel); a no-op where the package has no request context (local)
+const waitUntil = (promise) => { try { vercelWaitUntil(promise); } catch { /* local */ } };
 const MAX_BODY = 14 * 1024 * 1024; // photos of working and voice teach-backs come in as base64
 const json = (body, status = 200) => Response.json(body ?? null, { status, headers: { 'Cache-Control': 'no-store' } });
 const fail = (message, status) => Object.assign(new Error(message), { status });
@@ -28,6 +32,7 @@ async function recheck(session, { db, member }) {
 }
 
 export function makeRouter(docs, deps = { db, member: memberOf }) {
+  const tutor = deps.tutor || makeTutorRoutes({ waitUntil, recordEvidence: evidenceRecorder(docs) });
   return async function handle(request) {
     const url = new URL(request.url);
     const auth = url.searchParams.get('auth');
@@ -63,6 +68,8 @@ export function makeRouter(docs, deps = { db, member: memberOf }) {
       query.delete('path');
       // study rooms read only their own tables: no document to load or save (a full room polls every 20 s)
       if (ROOM_PATHS.test(path)) return reply(await roomsRoute(request.method, path, query, body, user));
+      // the tutor: its own table and the relay, before any document load (a turn can run for minutes)
+      if (TUTOR_PATHS.test(path)) { const r = await tutor({ method: request.method, path, body }, user); if (cookie) r.headers.append('Set-Cookie', cookie); return r; }
       if (HUB_PATHS.test(path)) return reply(await hubRoute(request.method, path, query, body, user)); // the Hub files desk: Discord and Supabase only
       const aiNotes = [];
       const result = await withSavedDoc(docs, user.id, (extra) => dispatch(request.method, path, query, body, { user, today: nairobiDay(), aiNotes, ...extra }));

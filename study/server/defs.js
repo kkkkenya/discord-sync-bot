@@ -79,3 +79,7 @@ export const PUBLIC_ROOMS = [
   { id: 'hub', name: 'Study room', focus: 25, block: 30 },
   { id: 'long', name: 'Long room', focus: 50, block: 60 },
 ];
+
+// The intake and study plan (fixplan-j U5, server/intake.js): the owner pays for these calls, so they are not part of
+// the daily AI allowance. `perDay` plans a student may make in a Nairobi day; `maxFollowUps` questions after the eight.
+export const INTAKE = { perDay: 3, maxFollowUps: 3, callsPerDay: 9 };

@@ -40,6 +40,8 @@ import { learnFor, topicPlaces } from './learn-store.js';
 import { aboutStudent, learnerState, learnerUpdate } from './learner-store.js';
 import { KEY_LABEL, askAbout, askPassage, breakOf, checkAnswer, checkPhoto, classExplain, disputeSolution, ensureCheckpoints, explainBatch, explainQuestion, markBroke, savedExplain } from './practice.js';
 import { LISTS, add, data, patch, remove, save } from './store.js';
+import { INTAKE } from './defs.js';
+import { cleanAnswers, followUps, makePlan, notePlan, planAllowed } from './intake.js';
 
 // The retired flashcards (cards, reviews) stay in study.json but never go to the dashboard; only their count does,
 // for the one-time "flashcards retired" note.
@@ -58,6 +60,15 @@ const state = () => {
     next: nextActions(today, { prepared: new Set(Object.values(library.files).filter((e) => e.text).map((e) => e.unit)) }),
   };
 };
+
+// every intake model call counts, plans or not (a failed or empty plan used to be free to retry forever)
+const intakeCall = (doc, today) => {
+  const n = doc.intakeCalls?.day === today ? doc.intakeCalls.n : 0;
+  if (n >= INTAKE.callsPerDay) throw Object.assign(new Error("That's enough plan questions for today. Try again tomorrow."), { status: 429 });
+  doc.intakeCalls = { day: today, n: n + 1 };
+  save();
+};
+const intakeLimit = () => Object.assign(new Error(`You've made ${INTAKE.perDay} plans today. Try again tomorrow.`), { status: 429 });
 
 const routes = {
   'GET /api/state': () => state(),
@@ -322,6 +333,37 @@ const routes = {
   // POST: one edit { action: addNote | deleteNote | hide | show | clear }. No AI.
   'GET /api/learner': (q, body, ctx) => learnerState(ctx?.today || nairobiDay()),
   'POST /api/learner': (q, body, ctx) => learnerUpdate(body || {}, ctx?.today || nairobiDay()),
+  // The intake and study plan (server/intake.js, fixplan-j U5). The owner pays for these two calls, so they are NOT in
+  // USES_AI; their own limit is INTAKE.perDay plans a Nairobi day.
+  'GET /api/intake/plan': () => ({ plan: data.studyPlan || null, startedSteps: data.startedSteps || [] }),
+  'POST /api/intake/questions': async (q, body, ctx) => {
+    const today = ctx?.today || nairobiDay();
+    if (!planAllowed(data, today)) throw intakeLimit();
+    intakeCall(data, today);
+    return { questions: await followUps(cleanAnswers(body?.answers)) };
+  },
+  'POST /api/intake/plan': async (q, body, ctx) => {
+    const today = ctx?.today || nairobiDay();
+    if (!planAllowed(data, today)) throw intakeLimit();
+    const answers = cleanAnswers(body?.answers);
+    if (!answers.units?.length) throw Object.assign(new Error('Pick at least one unit first.'), { status: 400 });
+    intakeCall(data, today);
+    const plan = await makePlan(answers, body?.extra, { today });
+    if (!plan.weeks.length) throw Object.assign(new Error("Couldn't make a plan from those answers. Try again in a moment."), { status: 502 });
+    data.studyPlan = { ...plan, madeAt: today, answers };
+    data.startedSteps = [];
+    notePlan(data, today);
+    save();
+    return { plan: data.studyPlan, startedSteps: [] };
+  },
+  // A plan step was opened as a session: Today's "Next up" moves on to the next one.
+  'POST /api/intake/started': (q, body) => {
+    const id = String(body?.id || '');
+    const known = (data.studyPlan?.weeks || []).some((w) => w.steps.some((s) => s.id === id));
+    if (!known) throw Object.assign(new Error('That step is not in your plan.'), { status: 404 });
+    if (!(data.startedSteps || []).includes(id)) { data.startedSteps = [...(data.startedSteps || []), id]; save(); }
+    return { startedSteps: data.startedSteps };
+  },
   // Files a student adds for the hub: a link to upload straight to storage, then "done" queues it for the hub PC.
   'POST /api/uploads/start': async (q, body, ctx) => startUpload(body || {}, ctx.user),
   'POST /api/uploads/done': async (q, body, ctx) => finishUpload(body || {}, ctx.user),

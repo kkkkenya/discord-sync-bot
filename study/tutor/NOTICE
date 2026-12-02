@@ -1,0 +1,9 @@
+Crux tutor (study/tutor)
+
+This directory is built on LearnHarness by Amos Blomqvist and contributors,
+licensed under the GNU Affero General Public License v3.0 (see LICENSE).
+Source: the public LearnHarness repository.
+
+tutor/src is a copy of selected LearnHarness files, made by tools/sync-tutor.js
+and pinned in PIN.json. tutor/web holds Crux's own glue code. Changes to the
+copied files are made in LearnHarness and synced, never by hand here.

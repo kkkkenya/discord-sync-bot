@@ -29,6 +29,19 @@ const { fileBytes } = await import('./file-bytes.js');
 const { docStore, withSavedDoc } = await import('./doc-store.js');
 const docs = live ? docStore((await import('../../lib/db.js')).db) : null;
 const { nairobiDay } = await import('./plan.js');
+const { makeTutorRoutes, TUTOR_PATHS, evidenceRecorder } = await import('./tutor-routes.js');
+
+// The tutor (fixplan-j U8). Real data: the Supabase store and the student's own allowance. Otherwise a store in memory
+// and 100 answers left for the local owner. CRUX_TUTOR_LEFT=n (dev only, refused on Vercel) forces the allowance, to see
+// the "used all of today's answers" path; CRUX_TUTOR_FAUX=1 swaps the model for a scripted reply (tutor-routes.js).
+if (process.env.CRUX_TUTOR_LEFT !== undefined && process.env.VERCEL) { console.error('CRUX_TUTOR_LEFT is for local testing only.'); process.exit(1); }
+const forcedLeft = process.env.CRUX_TUTOR_LEFT !== undefined && process.env.CRUX_TUTOR_LEFT !== '' ? Number(process.env.CRUX_TUTOR_LEFT) : null;
+const tutor = makeTutorRoutes({
+  ...(live
+    ? { recordEvidence: evidenceRecorder(docs) }
+    : { store: (await import('./tutor-memory-store.js')).tutorMemoryStore(), allowance: { left: async () => 100 } }),
+  ...(forcedLeft !== null && Number.isFinite(forcedLeft) && { allowance: { left: async () => forcedLeft } }),
+});
 
 const PORT = Number(process.env.PORT) || 5190;
 const DIST = new URL('../dist/', import.meta.url);
@@ -54,6 +67,20 @@ createServer(async (req, res) => {
       const raw = ['POST', 'PUT', 'PATCH'].includes(req.method) ? Buffer.concat(await req.toArray()) : null;
       if (raw && raw.length > 14 * 1024 * 1024) throw Object.assign(new Error('That upload is too big.'), { status: 413 });
       const body = raw ? JSON.parse(raw.toString() || '{}') : null;
+      if (TUTOR_PATHS.test(url.pathname)) { // the tutor: JSON, or a stream sent to the browser as it is made
+        const r = await tutor({ method: req.method, path: url.pathname, body }, user);
+        res.writeHead(r.status, Object.fromEntries(r.headers));
+        if (!r.body) { res.end(); return; }
+        const reader = r.body.getReader();
+        res.on('close', () => { reader.cancel().catch(() => {}); });
+        for (;;) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          if (!res.write(value)) await new Promise((ok) => res.once('drain', ok));
+        }
+        res.end();
+        return;
+      }
       if (HUB_PATHS.test(url.pathname)) { // the Hub files desk
         const out = await hubRoute(req.method, url.pathname, url.searchParams, body, user);
         res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(out));
@@ -73,6 +100,7 @@ createServer(async (req, res) => {
       res.writeHead(200, { 'Content-Type': 'application/json' }).end(JSON.stringify(out));
     } catch (e) {
       if (!e.status) console.error(e);
+      if (res.headersSent) { res.end(); return; }
       res.writeHead(e.status || 500, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: e.message, ...(e.resetsAt && { resetsAt: e.resetsAt }) }));
     }
     return;

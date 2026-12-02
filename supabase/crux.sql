@@ -235,3 +235,80 @@ alter table crux_rooms add column if not exists work jsonb;                -- { 
 alter table crux_room_members add column if not exists checkin jsonb;      -- { round, how }
 alter table crux_rooms add column if not exists board jsonb;               -- F8: { on, title, text, steps[], step, code, output }
 alter table crux_rooms add column if not exists voice_channel text;        -- F7: the room's Discord voice channel id
+
+-- Unit `cost` (BUILD.md section 5, 2026-11-29): the money ledger for paid models (study/server/ledger.js).
+-- One row per student per Nairobi day, plus a '*' row per day for the whole Hub (the monthly cap reads those).
+-- numeric(12, 6): a Haiku call costs a few hundredths of a cent, which numeric(10, 4) would round to nothing.
+create table if not exists crux_ai_spend (
+  user_id          text not null,
+  day              date not null,
+  usd              numeric(12, 6) not null default 0,
+  calls            integer not null default 0,
+  background_calls integer not null default 0,
+  primary key (user_id, day)
+);
+alter table crux_ai_spend enable row level security;
+
+-- Adds one paid call to the student's day and to the Hub's day; returns the student's new total for the day.
+create or replace function crux_ai_spend_add(p_user text, p_day date, p_usd numeric, p_background boolean)
+returns numeric language plpgsql as $$
+declare total numeric;
+begin
+  insert into crux_ai_spend (user_id, day, usd, calls, background_calls)
+  values ('*', p_day, p_usd, 1, case when p_background then 1 else 0 end)
+  on conflict (user_id, day) do update set usd = crux_ai_spend.usd + excluded.usd, calls = crux_ai_spend.calls + 1,
+    background_calls = crux_ai_spend.background_calls + excluded.background_calls;
+  insert into crux_ai_spend (user_id, day, usd, calls, background_calls)
+  values (p_user, p_day, p_usd, 1, case when p_background then 1 else 0 end)
+  on conflict (user_id, day) do update set usd = crux_ai_spend.usd + excluded.usd, calls = crux_ai_spend.calls + 1,
+    background_calls = crux_ai_spend.background_calls + excluded.background_calls
+  returning usd into total;
+  return total;
+end $$;
+
+-- fixplan-j U2: tutor sessions (one row each, with a turn lock). Service key only.
+create table if not exists crux_sessions (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null,
+  kind text not null default 'teach' check (kind in ('teach','practice')),
+  title text not null default 'Untitled session',
+  unit text, topic text,
+  record jsonb not null,              -- the Harness ChatRecord minus id/title (messages, tree, settings, turns, sourceDocuments)
+  turn_ids text[] not null default '{}',
+  lock_until timestamptz,             -- null or past = free
+  lock_turn text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists crux_sessions_user on crux_sessions (user_id, updated_at desc);
+alter table crux_sessions enable row level security;   -- no policies: service key only
+
+-- fixplan-j review fix (2026-12-02): an atomic daily count. A read-then-write let parallel calls share one count, and
+-- background calls had no cap at all. crux_ai_take adds one answer or background call unless the cap is reached
+-- (returns the new count, or null at the cap); crux_ai_give_back returns one when every model failed.
+alter table crux_ai_usage add column if not exists background integer not null default 0;
+create or replace function crux_ai_take(p_user text, p_day date, p_kind text, p_cap integer)
+returns integer language plpgsql as $$
+declare n integer;
+begin
+  insert into crux_ai_usage (user_id, day) values (p_user, p_day) on conflict (user_id, day) do nothing;
+  if p_kind = 'answers' then
+    update crux_ai_usage set answers = answers + 1 where user_id = p_user and day = p_day and answers < p_cap returning answers into n;
+  elsif p_kind = 'background' then
+    update crux_ai_usage set background = background + 1 where user_id = p_user and day = p_day and background < p_cap returning background into n;
+  else
+    raise exception 'crux_ai_take: unknown kind %', p_kind;
+  end if;
+  return n;
+end $$;
+create or replace function crux_ai_give_back(p_user text, p_day date, p_kind text)
+returns void language plpgsql as $$
+begin
+  if p_kind = 'answers' then
+    update crux_ai_usage set answers = greatest(answers - 1, 0) where user_id = p_user and day = p_day;
+  elsif p_kind = 'background' then
+    update crux_ai_usage set background = greatest(background - 1, 0) where user_id = p_user and day = p_day;
+  end if;
+end $$;
+revoke execute on function crux_ai_take(text, date, text, integer) from anon, authenticated;
+revoke execute on function crux_ai_give_back(text, date, text) from anon, authenticated;

@@ -1,0 +1,16 @@
+data: {"type":"agent_start"}
+
+data: {"type":"turn_start"}
+
+data: {"type":"message_start","message":{"role":"assistant","content":[],"api":"faux:1796231825077:po610ghhra","provider":"faux","model":"faux-1","usage":{"input":8062,"output":0,"cacheRead":0,"cacheWrite":8062,"totalTokens":16124,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"pending","errorMessage":"The tutor couldn't answer just now. Send your message again.","timestamp":1796231825077}}
+
+data: {"type":"message_end","message":{"role":"assistant","content":[],"api":"faux:1796231825077:po610ghhra","provider":"faux","model":"faux-1","usage":{"input":8062,"output":0,"cacheRead":0,"cacheWrite":8062,"totalTokens":16124,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","errorMessage":"The tutor couldn't answer just now. Send your message again.","timestamp":1796231825077,"thinkingLevel":"off"}}
+
+data: {"type":"turn_end","message":{"role":"assistant","content":[],"api":"faux:1796231825077:po610ghhra","provider":"faux","model":"faux-1","usage":{"input":8062,"output":0,"cacheRead":0,"cacheWrite":8062,"totalTokens":16124,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","errorMessage":"The tutor couldn't answer just now. Send your message again.","timestamp":1796231825077,"thinkingLevel":"off"},"toolResults":[]}
+
+data: {"type":"agent_end","messages":[{"role":"assistant","content":[],"api":"faux:1796231825077:po610ghhra","provider":"faux","model":"faux-1","usage":{"input":8062,"output":0,"cacheRead":0,"cacheWrite":8062,"totalTokens":16124,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"error","errorMessage":"The tutor couldn't answer just now. Send your message again.","timestamp":1796231825077,"thinkingLevel":"off","id":"msg_mx6e1uih_97299de3"}]}
+
+data: {"type":"turn-settled"}
+
+data: [DONE]
+

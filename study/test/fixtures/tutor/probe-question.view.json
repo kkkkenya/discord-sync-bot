@@ -1,0 +1,71 @@
+{
+  "id": "fixture",
+  "kind": "teach",
+  "title": "Shear force",
+  "messages": [
+    {
+      "id": "msg_mx6e1ugt_52c9aee4",
+      "role": "user",
+      "content": "Teach me shear force",
+      "timestamp": 1796231825021
+    },
+    {
+      "role": "assistant",
+      "content": [
+        {
+          "type": "toolCall",
+          "id": "tool:1796231825021:qzurncoaoij",
+          "name": "probe",
+          "arguments": {
+            "question": "In the standard (four-parameter) BKT model, what is assumed about **forgetting**?",
+            "details": "One correct option. Attach reasoning in the thinking field if you want it read.",
+            "options": [
+              {
+                "label": "Mastery is absorbing between items: the learning transition applies only to the unmastered state, so a mastered skill cannot regress.",
+                "value": "absorbing"
+              },
+              {
+                "label": "Mastery can regress to unmastered, but only on the transition between sessions rather than between items.",
+                "value": "session-reset"
+              },
+              {
+                "label": "Forgetting is modeled symmetrically, by a second transition probability that moves a mastered skill back to unmastered.",
+                "value": "symmetric"
+              },
+              {
+                "label": "Forgetting is absorbed into the slip parameter, which is refit upward as the time since practice grows.",
+                "value": "slip-absorbed"
+              }
+            ],
+            "explanation": "The transition matrix in standard BKT has the mastered row equal to \\([0,\\ 1]\\): once the latent state is mastered it stays mastered. Learning is one-directional — the learn rate \\(T\\) (often \\(P(T)\\)) moves unmastered \\(\\to\\) mastered only.\n\nThe other three options are the natural repairs one reaches for, and each is a *different* model:\n\n- A separate mastered \\(\\to\\) unmastered transition is a five-parameter extension (\"decay\" / forgetting) — genuinely used in the literature, but not the standard four-parameter model.\n- Slip is a property of the **response**, not the state: \\(P(\\text{wrong} \\mid \\text{mastered})\\). It explains an incorrect answer from a skilled student; it does not move the state backward. Refitting it over time would be a modeling change, not part of BKT.\n- Session-level resets likewise are an extension, not the standard assumption.\n\nThat one-directional transition is what keeps the posterior a single number: with no forgetting, the state after each item is still binary and Markov, so the update stays exact.",
+            "correctAnswer": "absorbing"
+          }
+        }
+      ],
+      "api": "faux:1796231825021:uin83q2x9ag",
+      "provider": "faux",
+      "model": "faux-1",
+      "usage": {
+        "input": 8066,
+        "output": 481,
+        "cacheRead": 0,
+        "cacheWrite": 8066,
+        "totalTokens": 16613,
+        "cost": {
+          "input": 0,
+          "output": 0,
+          "cacheRead": 0,
+          "cacheWrite": 0,
+          "total": 0
+        }
+      },
+      "stopReason": "toolUse",
+      "timestamp": 1796231825021,
+      "thinkingLevel": "off",
+      "id": "msg_mx6e1uhr_c6a42c4c"
+    }
+  ],
+  "tree": null,
+  "running": false,
+  "answersLeft": 14
+}

@@ -1,0 +1,18 @@
+data: {"type":"agent_start"}
+
+data: {"type":"turn_start"}
+
+data: {"type":"message_start","message":{"role":"assistant","content":[],"api":"faux:1796231824950:z4qmvaihttl","provider":"faux","model":"faux-1","usage":{"input":8071,"output":78,"cacheRead":0,"cacheWrite":8071,"totalTokens":16220,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"pending","timestamp":1796231824951}}
+
+data: {"type":"message_update","message":{"role":"assistant","content":[{"type":"text","text":"Here is the beam with its shear and bending moment diagrams:"}],"api":"faux:1796231824950:z4qmvaihttl","provider":"faux","model":"faux-1","usage":{"input":8071,"output":78,"cacheRead":0,"cacheWrite":8071,"totalTokens":16220,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"pending","timestamp":1796231824951}}
+
+data: {"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"Here is the beam with its shear and bending moment diagrams:\n\n```fbd\n{\"kind\":\"beam\",\"length\":6,\"unit\":\"m\",\"force_unit\":\"kN\",\"loads\":[{\"type\":\"point\",\"x\":2,\"value\":12}]}\n```\n\nAnd the cut at $x = 3$ m:\n\n```\n A====|====B\n      cut\n```\n\n```mermaid\nflowchart LR\n  A[Cut at x] --> B[Left part] --> C[Sum of forces]\n```"}],"api":"faux:1796231824950:z4qmvaihttl","provider":"faux","model":"faux-1","usage":{"input":8071,"output":78,"cacheRead":0,"cacheWrite":8071,"totalTokens":16220,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1796231824951,"thinkingLevel":"off"}}
+
+data: {"type":"turn_end","message":{"role":"assistant","content":[{"type":"text","text":"Here is the beam with its shear and bending moment diagrams:\n\n```fbd\n{\"kind\":\"beam\",\"length\":6,\"unit\":\"m\",\"force_unit\":\"kN\",\"loads\":[{\"type\":\"point\",\"x\":2,\"value\":12}]}\n```\n\nAnd the cut at $x = 3$ m:\n\n```\n A====|====B\n      cut\n```\n\n```mermaid\nflowchart LR\n  A[Cut at x] --> B[Left part] --> C[Sum of forces]\n```"}],"api":"faux:1796231824950:z4qmvaihttl","provider":"faux","model":"faux-1","usage":{"input":8071,"output":78,"cacheRead":0,"cacheWrite":8071,"totalTokens":16220,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1796231824951,"thinkingLevel":"off"},"toolResults":[]}
+
+data: {"type":"agent_end","messages":[{"role":"assistant","content":[{"type":"text","text":"Here is the beam with its shear and bending moment diagrams:\n\n```fbd\n{\"kind\":\"beam\",\"length\":6,\"unit\":\"m\",\"force_unit\":\"kN\",\"loads\":[{\"type\":\"point\",\"x\":2,\"value\":12}]}\n```\n\nAnd the cut at $x = 3$ m:\n\n```\n A====|====B\n      cut\n```\n\n```mermaid\nflowchart LR\n  A[Cut at x] --> B[Left part] --> C[Sum of forces]\n```"}],"api":"faux:1796231824950:z4qmvaihttl","provider":"faux","model":"faux-1","usage":{"input":8071,"output":78,"cacheRead":0,"cacheWrite":8071,"totalTokens":16220,"cost":{"input":0,"output":0,"cacheRead":0,"cacheWrite":0,"total":0}},"stopReason":"stop","timestamp":1796231824951,"thinkingLevel":"off","id":"msg_mx6e1ugf_fb7963a5"}]}
+
+data: {"type":"turn-settled"}
+
+data: [DONE]
+

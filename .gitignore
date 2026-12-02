@@ -6,6 +6,7 @@ pc/data/
 community/data/
 study/data/
 study/dist/
+study/tutor/dist/
 study/dist-installer/
 
 # Local working plan (lists security findings; this repo is public)
@@ -13,6 +14,7 @@ fixplan.md
 fixplan-e.md
 fixplan-f.md
 fixplan-g.md
+fixplan-h.md
 resume.md
 ops/data/
 ops/test/data/
@@ -26,3 +28,8 @@ study/android/*
 !study/android/build.js
 !study/android/.env.example
 !study/android/README.md
+
+# WhatsApp reader: login session, picked groups, progress
+whatsapp/data/
+fixplan-j.md
+study/tools/scope-baseline.json

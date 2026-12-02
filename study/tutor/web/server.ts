@@ -6,6 +6,7 @@ import { createProberTools, createTeacherTools } from "../src/src/agent/tools.ts
 import { practiceTools } from "../src/src/agent/tools/practice.ts";
 import { hasProbeDone } from "../src/src/core/native-messages.ts";
 import { MemoryChatStore } from "./memory-store.ts";
+import { noteWeakSpotTool } from "./weak-spot-tool.ts";
 
 export { MemoryChatStore };
 
@@ -65,6 +66,9 @@ export function agentFor({ record, engine, hub: _hub, store: given }: { record: 
 		const off = Object.fromEntries([...LAPTOP_ONLY].map((n) => [n, false]));
 		agent = createProberAgent(ctx as any, { ...opts, toolToggles: off });
 	}
+	// every agent can log a weak spot the learner says out loud (fixplan-j section 12); the prober has no tools override, so add it to the live agent
+	agent.state.tools = [...agent.state.tools, noteWeakSpotTool];
+	tools = { ...tools, note_weak_spot: noteWeakSpotTool };
 	return { kind, tools: Object.keys(tools), systemPrompt: agent.state.systemPrompt as string, agent, store };
 }
 

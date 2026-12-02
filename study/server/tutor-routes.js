@@ -3,13 +3,17 @@
 // tutor/dist/server.js; every model call goes through relayCall (ai-relay.js) via the engine.
 import { db, enc } from '../../lib/db.js';
 import { classify } from './ai-errors.js';
-import { answersLeft, PLANS, relayCall } from './ai-relay.js';
+import { ocrPdf, readNotesPhoto } from './ai.js';
+import { answersLeft, giveBackBackground, PLANS, relayCall, takeBackground } from './ai-relay.js';
+import { TUTOR_SOURCES } from './defs.js';
 import { withSavedDoc } from './doc-store.js';
-import { add, data } from './store.js';
+import { add, data, save } from './store.js';
 import { tutorStore } from './tutor-store.js';
+import { placeWeakSpot } from './weak-spots.js';
 
 export const TUTOR_PATHS = /^\/api\/tutor\//;
-const PASTE_CHARS = 60000;
+const READ_MAX_BYTES = 8 * 1024 * 1024;
+const READ_USED_UP = "Today's photo and scan reading is used up. It resets at midnight, Nairobi time.";
 const KINDS = new Set(['teach', 'practice']);
 const NO_STORE = { 'Cache-Control': 'no-store' };
 const json = (body, status = 200) => Response.json(body, { status, headers: NO_STORE });
@@ -32,6 +36,18 @@ const hubText = async (fileId) => {
   return row?.text ? { name: row.name || 'Hub file', text: row.text } : null;
 };
 
+/** Production reader: a photo of notes through Gemini, a scanned PDF through the OCR chain. Returns the text. */
+async function defaultReader({ mime, buffer }) {
+  // a scanned PDF of notes is read like photos: line breaks, LaTeX and diagram descriptions kept (ocrPdf, used for
+  // Hub files, folds all whitespace); the older reader stays the fallback
+  if (mime === 'application/pdf') {
+    const text = await readNotesPhoto(buffer, mime).catch(() => '');
+    return text || (await ocrPdf(buffer)).text;
+  }
+  return readNotesPhoto(buffer, mime);
+}
+const defaultQuota = { take: takeBackground, giveBack: giveBackBackground };
+
 /** Breakpoint evidence into the student's document, one short save (fixplan-j §3.8). */
 export function evidenceRecorder(docs) {
   const ERROR_OF_LAYER = { why: 'concept-gap', how: 'sign-convention', do: 'algebra-calculus' };
@@ -39,6 +55,7 @@ export function evidenceRecorder(docs) {
   // a 409 (another save of the student's document at the same moment) gets one retry, so evidence is not lost
   const once = (user, evidence) => withSavedDoc(docs, user.id, async () => {
     for (const e of evidence) {
+      if (e.kind === 'weak') { placeWeakSpot(data, e, { add: (row) => add('subtopics', row), now: new Date().toISOString() }); save(); continue; }
       const topic = data.topics.find((t) => t.unit === e.unit && (t.id === e.topic || same(t.name, e.topic)));
       if (!topic) continue; // a topic the student's plan does not have: no evidence
       add('attempts', {
@@ -64,6 +81,8 @@ export function makeTutorRoutes({
   waitUntil = () => {},
   recordEvidence = async () => {},
   hub = hubText,
+  reader = defaultReader,
+  quota = defaultQuota,
 } = {}) {
   const perDay = (user) => PLANS[user.tier]?.perDay ?? 0;
   const dailyLimit = (user) => { const c = classify({ kind: 'daily_limit', perDay: perDay(user) }); return fail(c.say, c.status, { code: c.code, action: c.action }); };
@@ -74,21 +93,45 @@ export function makeTutorRoutes({
 
   async function sourcesOf(list) {
     if (list === undefined) return [];
-    if (!Array.isArray(list) || list.length > 8) throw Object.assign(new Error('Add up to 8 sources.'), { status: 400 });
+    if (!Array.isArray(list) || list.length > TUTOR_SOURCES.max) throw Object.assign(new Error(`Add up to ${TUTOR_SOURCES.max} files.`), { status: 400 });
     const out = [];
+    let chars = 0;
     for (const s of list) {
-      if (s?.type === 'paste') {
+      if (s?.type === 'file') {
         const text = String(s.text || '');
         if (!text.trim()) continue;
-        if (text.length > PASTE_CHARS) throw Object.assign(new Error('Pasted notes can be up to 60,000 characters.'), { status: 400 });
-        out.push({ name: String(s.title || 'Pasted notes').slice(0, 120), text });
+        out.push({ name: String(s.name || 'My file').slice(0, 120), text });
       } else if (s?.type === 'hub') {
         const file = await hub(s.fileId);
         if (!file) throw Object.assign(new Error('That Hub file has no readable text yet.'), { status: 400 });
         out.push({ name: String(file.name).slice(0, 120), text: file.text });
       } else throw Object.assign(new Error('That source is not one Crux knows.'), { status: 400 });
+      chars += out[out.length - 1].text.length;
+      if (chars > TUTOR_SOURCES.chars) throw Object.assign(new Error(`A session can carry up to ${TUTOR_SOURCES.chars.toLocaleString('en-US')} characters of files. Remove one.`), { status: 400 });
     }
     return out;
+  }
+
+  /** Photos of handwritten notes and scanned PDFs: read once by a model, under the background cap; the text goes back to the browser. */
+  async function read(user, body) {
+    const mime = String(body?.mime || '').toLowerCase();
+    const name = String(body?.name || 'Photo').slice(0, 120);
+    const b64 = typeof body?.data === 'string' ? body.data : '';
+    if (!(mime.startsWith('image/') || mime === 'application/pdf') || !b64) return fail('Crux reads photos and PDFs here. Add one of those.', 400);
+    if (Math.floor(b64.length * 3 / 4) > READ_MAX_BYTES) return fail('That file is over 8 MB. Take a smaller photo, or split the PDF.', 413);
+    if (!(await quota.take(user))) return fail(READ_USED_UP, 429, { code: 'background_limit', action: 'wait' });
+    const giveBack = async () => { try { await quota.giveBack?.(user); } catch { /* the count stays */ } };
+    let text;
+    try {
+      text = String((await reader({ name, mime, buffer: Buffer.from(b64, 'base64') })) || '').trim();
+    } catch (e) {
+      await giveBack();
+      const c = classify({ provider: 'gemini', status: e?.status, text: String(e?.message || '') }, { model: 'The reader' });
+      console.error('tutor read:', String(e?.message || e).slice(0, 300));
+      return fail(c.say, c.status, { code: c.code, action: c.action });
+    }
+    if (!text) { await giveBack(); return fail("Couldn't read any text on that. Retake it flat, in good light, with the whole page in frame.", 422); }
+    return json({ name, text });
   }
 
   async function create(user, body) {
@@ -104,7 +147,7 @@ export function makeTutorRoutes({
 
   async function view(user, row) {
     const record = row.record || {};
-    return { id: row.id, kind: row.kind, title: row.title, messages: record.messages || [], tree: record.tree ?? null, running: row.running, answersLeft: await allowance.left(user).catch(() => 0) };
+    return { id: row.id, kind: row.kind, title: row.title, messages: record.messages || [], tree: record.tree ?? null, sources: (record.sources || []).map((x) => ({ name: x.name, chars: String(x.text || '').length })), running: row.running, answersLeft: await allowance.left(user).catch(() => 0) };
   }
 
   async function turn(user, body) {
@@ -223,6 +266,7 @@ export function makeTutorRoutes({
       }
       if (head === 'turn' && method === 'POST') return await turn(user, body);
       if (head === 'dismiss' && method === 'POST') return await dismiss(user, body);
+      if (head === 'read' && method === 'POST') return await read(user, body);
       if (head === 'allowance' && method === 'GET') {
         const left = await allowance.left(user);
         return json({ answers: Math.max(0, perDay(user) - left), perDay: perDay(user), left });

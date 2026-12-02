@@ -18,6 +18,7 @@ Crux is the Study Hub's web app (crux.engineeringhub.site). The repo-level `CLAU
 ## Rules
 - Pure logic first, with a `node --test` file, then the glue, then the screen.
 - Every model call goes through `structured()` in `server/ai.js`. A POST route that calls a model goes in `USES_AI`. Exception (fixplan-j D8): `study/tutor` model calls go through `relayCall()` in `server/ai-relay.js`, not `structured()`.
+- Tutor sessions carry the student's own files (`{ type: 'file' }`, up to 16 and 120,000 characters, `TUTOR_SOURCES`) and Hub files; no pasted notes. Photos and scanned PDFs are read once by `POST /api/tutor/read` (Gemini, background cap), and saying a weak spot calls `note_weak_spot` (`server/weak-spots.js`).
 - Shared tables hold material from Hub files only. Nothing a student typed about themselves is shared.
 - Do not add a second mastery score or scheduler. Use `server/understanding.js`.
 - Numbers and lists shared across files live in `server/defs.js`.

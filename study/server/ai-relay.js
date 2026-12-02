@@ -109,6 +109,15 @@ async function take(store, userId, day, kind, cap) {
 }
 const giveBack = (store, userId, day, kind) => store.rpc('crux_ai_give_back', { p_user: userId, p_day: day, p_kind: kind }).catch((e) => console.error('crux_ai_give_back:', e.message));
 
+/** One background call for a feature that is not a model turn (the tutor's photo and scan reader): the same atomic
+ * count and cap the relay uses. false when today's cap is used up. giveBackBackground returns it when the read failed. */
+export async function takeBackground(who, { store = db, now = () => Date.now() } = {}) {
+  const plan = PLANS[who.tier];
+  if (!plan) return false;
+  return (await take(store, who.id, nairobiDay(new Date(now())), 'background', plan.perDay * BACKGROUND_PER_ANSWER)) !== null;
+}
+export const giveBackBackground = (who, { store = db, now = () => Date.now() } = {}) => giveBack(store, who.id, nairobiDay(new Date(now())), 'background');
+
 /** What a student has left of today's answers (the same count the relay keeps). */
 export async function answersLeft(who, { store = db, now = () => Date.now() } = {}) {
   const plan = PLANS[who.tier];

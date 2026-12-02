@@ -44,6 +44,8 @@ export const LIMITS = {
   // "Ask for the scheme" (server/schemes.js): each ask is a DM to the owner
   ask: { trial: 5, basic: 5, premium: 5, vvip: 5, owner: Infinity },
 };
+// What one tutor session can carry as its own material (fixplan-j section 12): files the student adds and Hub files.
+export const TUTOR_SOURCES = { max: 16, chars: 120000 };
 // DeepSeek (Premium's deeper text tasks). Priced at the peak rate so the estimate errs high: deepseek-flash,
 // USD per million tokens, from api-docs.deepseek.com on 2026-11-01. Above the monthly cap Crux uses Gemini instead.
 export const DEEPSEEK = { model: 'deepseek-flash', inputPerM: 0.3, outputPerM: 1.2, priced: '2026-11-01', monthlyCapUsd: 2.9 };

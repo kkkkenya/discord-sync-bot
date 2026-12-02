@@ -10,6 +10,14 @@ export interface Evidence {
 	source: "check" | "practice";
 }
 
+/** A weak spot the learner said out loud (the note_weak_spot tool). The server turns it into a Breakpoint self-rating. */
+export interface WeakSpot {
+	kind: "weak";
+	unit: string;
+	topic: string;
+	level: "shaky" | "stuck";
+}
+
 const GRADED = new Set(["quiz", "probe", "explain", "recall"]);
 // the practice miss classes (tools/practice.ts conclude) -> the layer they point at
 const LAYER_OF_MISS: Record<string, "why" | "how" | "do"> = {
@@ -31,15 +39,19 @@ function checkOutcome(m: any): boolean | null {
 	}
 }
 
-export function evidenceFrom(messages: readonly any[], { unit, topic }: { unit?: string | null; topic?: string | null }): Evidence[] {
-	if (!unit || !topic) return [];
-	const out: Evidence[] = [];
+export function evidenceFrom(messages: readonly any[], { unit, topic }: { unit?: string | null; topic?: string | null }): Array<Evidence | WeakSpot> {
+	const out: Array<Evidence | WeakSpot> = [];
 	for (const m of messages) {
-		const correct = checkOutcome(m);
-		if (correct !== null) out.push({ unit, topic, correct, source: "check" });
+		const correct = unit && topic ? checkOutcome(m) : null;
+		if (unit && topic && correct !== null) out.push({ unit, topic, correct, source: "check" });
 		if (m?.role !== "assistant") continue;
 		for (const c of m.content ?? []) {
-			if (c?.type !== "toolCall" || c.name !== "conclude") continue;
+			if (c?.type === "toolCall" && c.name === "note_weak_spot") {
+				const a = c.arguments ?? {};
+				if (typeof a.unit === "string" && typeof a.topic === "string" && (a.level === "shaky" || a.level === "stuck")) out.push({ kind: "weak", unit: a.unit, topic: a.topic, level: a.level });
+				continue;
+			}
+			if (!unit || !topic || c?.type !== "toolCall" || c.name !== "conclude") continue;
 			const outcome = c.arguments?.outcome;
 			if (outcome === "dismissed" || !outcome) continue; // synthesized when a problem is discarded: no evidence
 			const right = outcome === "solved" || outcome === "solvedWithHints";

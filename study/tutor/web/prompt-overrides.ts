@@ -16,6 +16,12 @@ export const PROMPT_OVERRIDES: Record<string, Edit> = {
 	"teacher/40-jobs.md": null,
 	"teacher/50-demos.md": null,
 	"teacher/55-images.md": null,
+	// A weak spot the learner says out loud is logged with note_weak_spot (every agent), then the session carries on.
+	"shared/40-formatting.md": (text) =>
+		`${text.trimEnd()}
+
+When the learner says they are weak on, unsure about, or want to revise a topic (\"I'm weak on torsion\", \"I always get sign conventions wrong\"), call \`note_weak_spot\` with their unit, the topic in their words and the level (shaky or stuck), then carry on with what you were doing.
+`,
 	// The marking scheme as a saved HTML page needs solution_page; the worked-solution format stays.
 	"shared/36-marking-scheme.md": cutFrom("**A marking scheme or a solution to keep**"),
 	"shared/34-figures.md": (text) =>

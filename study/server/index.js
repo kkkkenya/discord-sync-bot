@@ -36,7 +36,11 @@ const { makeTutorRoutes, TUTOR_PATHS, evidenceRecorder } = await import('./tutor
 // the "used all of today's answers" path; CRUX_TUTOR_FAUX=1 swaps the model for a scripted reply (tutor-routes.js).
 if (process.env.CRUX_TUTOR_LEFT !== undefined && process.env.VERCEL) { console.error('CRUX_TUTOR_LEFT is for local testing only.'); process.exit(1); }
 const forcedLeft = process.env.CRUX_TUTOR_LEFT !== undefined && process.env.CRUX_TUTOR_LEFT !== '' ? Number(process.env.CRUX_TUTOR_LEFT) : null;
+// photo and scan reading, local: a simple in-memory count of 30 a day, the real reader (Gemini needs the key)
+let readsToday = { day: '', n: 0 };
+const localQuota = { take: async () => { const day = nairobiDay(); if (readsToday.day !== day) readsToday = { day, n: 0 }; if (readsToday.n >= 30) return false; readsToday.n++; return true; }, giveBack: async () => { readsToday.n = Math.max(0, readsToday.n - 1); } };
 const tutor = makeTutorRoutes({
+  ...(live ? {} : { quota: localQuota }),
   ...(live
     ? { recordEvidence: evidenceRecorder(docs) }
     : { store: (await import('./tutor-memory-store.js')).tutorMemoryStore(), allowance: { left: async () => 100 } }),

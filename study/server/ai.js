@@ -231,6 +231,14 @@ export async function ocrPdf(buf, { gemini = geminiCall, claude = claudeReadPdf 
   throw Object.assign(new Error(last ? `couldn't read the scan now (${last.message})` : 'no AI that can read scans is set up'), { retryable: true });
 }
 
+// A photo of handwritten notes or a diagram, for a tutor session (fixplan-j section 12): read once, the text kept in the session.
+export const NOTES_SYSTEM = 'You transcribe a student\'s handwritten or printed study notes from a photo. Transcribe them faithfully, in reading order, keeping the student\'s own words and line breaks. Write every equation in LaTeX ($...$). For each diagram, graph or sketch, write a line starting "[Diagram: " that says what it shows, with every label, value, unit and direction you can read. Mark a word you cannot read as [illegible]. Do not correct, solve, summarise or add anything.';
+const NOTES_SCHEMA = { type: 'object', properties: { text: { type: 'string' } }, required: ['text'] };
+export async function readNotesPhoto(buf, mime, { call = structured } = {}) {
+  const out = await call(NOTES_SCHEMA, NOTES_SYSTEM, 'Transcribe this page.', 8000, [{ mime, data: buf.toString('base64') }]);
+  return String(out?.text || '').trim();
+}
+
 // Claude Code on this computer (never on Vercel). Crux draws the pages as pictures itself (pdf-pages.js), so nothing
 // else needs installing; Claude reads them with its Read tool, nothing else allowed, and says whether it could.
 const CLAUDE_OCR_SCHEMA = { type: 'object', properties: { readable: { type: 'boolean' }, text: { type: 'string' } }, required: ['readable', 'text'] };

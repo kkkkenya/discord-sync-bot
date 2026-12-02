@@ -17,7 +17,7 @@ export const TurnInputError = ChatInputError;
 export const STOP_LINE = "That step took too long; send your message again to carry on.";
 const GENERIC_ERROR = "The tutor couldn't answer just now. Send your message again.";
 const UPDATE_MS = 100; // at most one streamed snapshot per window; message_end always carries the whole message
-const SOURCE_CHARS = 60000; // all the source text one session puts in the prompt
+const SOURCE_CHARS = 120000; // all the source text one session puts in the prompt
 
 export interface TurnSource { name: string; text: string }
 

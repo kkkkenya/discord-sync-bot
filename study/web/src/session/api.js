@@ -61,3 +61,15 @@ export async function sendTurn({ sessionId, turnId, input, onEvent, signal }) {
   }
   if (!settled) throw Object.assign(new Error(OFFLINE_LINE), { status: 0, dropped: true });
 }
+
+// The Study screen's calls
+export const listSessions = () => json('GET', 'sessions');
+export const deleteSession = (id) => json('DELETE', `sessions/${encodeURIComponent(id)}`);
+// body: { kind: 'teach' | 'practice', title, unit, sources: [{ type: 'file', name, text } | { type: 'hub', fileId }] } -> the new id
+export async function createSession(body) {
+  const r = await json('POST', 'sessions', body);
+  if (!r?.id) throw new Error('Something went wrong. Try again.');
+  return r.id;
+}
+// the same shape as the app's api(method, path, body), for the file reader (study/add-files.js): path is 'tutor/read'
+export const tutorCall = (method, path, body) => json(method, path.replace(/^tutor\//, ''), body);

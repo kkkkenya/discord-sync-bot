@@ -1,5 +1,5 @@
 // The places in Crux, as plain data. Nav.jsx draws the bottom bar and the rail from BAR, and MoreSheet.jsx draws
-// the grouped table from MORE. A `to` with {unit} is filled in with the unit you are on.
+// the grouped table from MORE. A `to` with {unit} is filled in with the unit you are on. A row with an `action` (Notes) opens a panel instead of a page.
 export const BAR = [
   { id: 'study', label: 'Study', to: '#/study', icon: 'study' },
   { id: 'today', label: 'Today', to: '#/today', icon: 'today' },
@@ -22,6 +22,7 @@ export const MORE = [
     group: 'Your material',
     items: [
       { id: 'files', label: 'Files', desc: 'Notes and past papers from the Study Hub', to: '#/files', icon: 'files' },
+      { id: 'notes', label: 'Notes', desc: 'Pinned clips and notes for this unit', action: 'notes', icon: 'notes' },
       { id: 'import', label: 'Import notes', desc: 'Bring in notes from Obsidian or Notion', to: '#/settings', icon: 'import' },
       { id: 'addhub', label: 'Add to the Hub', desc: 'Share your own notes or papers with your unit', to: '#/unit/{unit}/notes', icon: 'plus' },
     ],

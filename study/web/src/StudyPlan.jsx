@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { api } from './api.js';
 import { href } from './route.js';
-import { createSession } from './StartStudying.jsx';
+import { createSession } from './session/api.js';
 
 const weekText = (iso) => new Date(`${iso}T12:00:00+03:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'Africa/Nairobi' });
 

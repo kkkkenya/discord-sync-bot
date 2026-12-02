@@ -14,6 +14,8 @@ const P = {
   expand: <path d="M4.5 9V4.5H9M15 4.5h4.5V9M19.5 15v4.5H15M9 19.5H4.5V15" />,
   shrink: <path d="M9 4.5V9H4.5M19.5 9H15V4.5M15 19.5V15h4.5M4.5 15H9v4.5" />,
   chevron: <path d="M9 6l6 6-6 6" />,
+  back: <path d="M15 6l-6 6 6 6" />,
+  sort: <path d="M7 5v14M4 16l3 3 3-3M17 19V5M14 8l3-3 3 3" />,
   down: <path d="M7 10l5 5 5-5" />,
   timer: <><circle cx="12" cy="13" r="7.5" /><path d="M12 9.5V13l2 1.5M10 3h4" /></>,
   play: <path d="M8 5.5v13l10-6.5z" />,
@@ -35,6 +37,11 @@ const P = {
   import: <><path d="M12 4v10M8 10.5l4 4 4-4" /><path d="M5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-3" /></>,
   plus: <><circle cx="12" cy="12" r="8.5" /><path d="M12 8v8M8 12h8" /></>,
   install: <><rect x="7" y="3.5" width="10" height="17" rx="2" /><path d="M12 8v5M9.8 11.2L12 13.4l2.2-2.2M11 17.5h2" /></>,
+  image: <><rect x="4" y="5" width="16" height="14" rx="2" /><circle cx="9" cy="10" r="1.5" /><path d="M4.5 17l4.5-4.5 3 3 2.5-2.5 5 5" /></>,
+  clip: <path d="M19 11.5l-7 7a4.5 4.5 0 0 1-6.4-6.4l7.3-7.3a3 3 0 0 1 4.2 4.2l-7.3 7.3a1.5 1.5 0 0 1-2.1-2.1l6.6-6.6" />,
+  menu: <path d="M4.5 7h15M4.5 12h15M4.5 17h15" />,
+  send: <path d="M12 19V6M6.5 11.5L12 6l5.5 5.5" />,
+  camera: <><path d="M4 8.5h3l1.5-2.5h7L17 8.5h3v10H4z" /><circle cx="12" cy="13.5" r="3.2" /></>,
   signout: <><path d="M10 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H10" /><path d="M14 8l4 4-4 4M18 12H9.5" /></>,
 };
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{P[name]}</svg>;

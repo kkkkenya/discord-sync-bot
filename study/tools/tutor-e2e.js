@@ -40,6 +40,7 @@ async function mock(page, log) {
     const url = new URL(req.url());
     const path = url.pathname.replace('/api/tutor/', '');
     const json = (status, body) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
+    if (req.method() === 'GET' && path === 'sessions') return json(200, []);
     if (req.method() === 'GET' && path.startsWith('sessions/')) {
       const id = decodeURIComponent(path.slice('sessions/'.length));
       const sc = SCENES[id];
@@ -60,9 +61,13 @@ async function mock(page, log) {
   });
 }
 
+// on a phone the list is behind the menu button
+const openList = async (page) => { const b = page.getByRole('button', { name: 'Sessions', exact: true }); if (await b.isVisible()) await b.click(); };
+const newSession = async (page) => { await openList(page); await page.getByRole('button', { name: 'New session' }).first().click(); };
+
 // ---- --live: a real browser against the real routes ----
 async function live() {
-  const api = new URL(base).port === '5173' ? 'http://localhost:5190' : base;
+  const api = /^517\d$/.test(new URL(base).port) ? 'http://localhost:5190' : base;
   const get = async (u, init) => { const r = await fetch(u, init); return { status: r.status, text: await r.text() }; };
   const post = (u, body) => get(u, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
   const probe = await get(`${api}/api/tutor/allowance`).catch(() => null);
@@ -76,43 +81,55 @@ async function live() {
   const page = await ctx.newPage();
   page.on('pageerror', (e) => { console.log(`page error: ${e.message}`); failed += 1; });
   try {
-    // Just begin: start a session from the Study page
+    // the chat-first Study screen: no session until the first message, then the same screen is the session
+    const before = JSON.parse((await get(`${api}/api/tutor/sessions`)).text).length;
     await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
-    await page.locator('.page:not([hidden])').getByRole('radio', { name: /Just begin/ }).waitFor({ timeout: 20000 });
-    await page.locator('.page:not([hidden])').getByRole('radio', { name: /Just begin/ }).click();
-    await page.locator('.page:not([hidden])').getByLabel('What do you want to study?').fill('Shear force in beams');
-    const teach = page.locator('.page:not([hidden])').getByRole('button', { name: 'Teach me' });
-    await teach.scrollIntoViewIfNeeded();
-    const box = await teach.boundingBox();
-    const top = await page.evaluate(({ x, y }) => { const el = document.elementFromPoint(x, y); return el?.closest('button')?.textContent || el?.className || ''; }, { x: box.x + box.width / 2, y: box.y + box.height / 2 });
-    ok(/Teach me/.test(top), 'Teach me is not covered by another strip at 375 px');
-    await teach.click();
-    await page.waitForSelector('.sess-head', { timeout: 20000 });
+    const box = page.locator('.page:not([hidden]) #new-input');
+    await box.waitFor({ timeout: 20000 });
+    ok(/What do you want to learn\?/.test(await box.getAttribute('placeholder')), 'the composer asks "What do you want to learn?"');
+    ok(await page.locator('.page:not([hidden]) h1', { hasText: 'Study' }).count() === 1, 'the empty state has one head, "Study"');
+    ok(/^Hint: /.test(await page.locator('.st-hint').innerText()), 'a hint shows in the empty state');
+    ok(JSON.parse((await get(`${api}/api/tutor/sessions`)).text).length === before, 'opening Study creates no session');
+    await box.fill('Shear force in beams');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.waitForSelector('.sess-composer', { timeout: 20000 });
     const id = decodeURIComponent(page.url().split('/session/')[1]);
-    ok(!!id, `Teach me opens #/session/<id> (${id})`);
-    // send a message and see the streamed faux reply
-    await page.locator('#sess-input').fill('Teach me shear force');
-    await page.getByRole('button', { name: 'Send' }).click();
+    ok(!!id, `the first message opens #/session/<id> (${id})`);
+    ok(JSON.parse((await get(`${api}/api/tutor/sessions`)).text).length === before + 1, 'the first message created exactly one session');
     await page.getByText('This is the faux tutor').waitFor({ timeout: 20000 });
-    ok(true, 'the streamed faux reply shows');
+    ok(true, 'the streamed faux reply shows (the first message was sent as the first turn)');
     await page.waitForFunction(() => !document.querySelector('.sess-line[role=status]'), null, { timeout: 10000 }).catch(() => {});
     ok(/left today/.test(await page.locator('.sess-left').innerText()), 'the header shows how many answers are left');
+    // a second message from the session composer
+    await page.locator('#sess-input').fill('Teach me shear force');
+    await page.getByRole('button', { name: 'Send' }).click();
+    await page.waitForFunction(() => document.querySelectorAll('.sess-tutor').length >= 2, null, { timeout: 20000 });
     // reload: the session is saved
     await page.reload({ waitUntil: 'domcontentloaded' });
-    await page.getByText('This is the faux tutor').waitFor({ timeout: 20000 });
-    ok((await page.getByText('Teach me shear force').count()) > 0, 'after a reload, your message and the reply are saved');
+    await page.getByText('This is the faux tutor').first().waitFor({ timeout: 20000 });
+    ok((await page.getByText('Shear force in beams').count()) > 0, 'after a reload, your message and the reply are saved');
     const saved = JSON.parse((await get(`${api}/api/tutor/sessions/${encodeURIComponent(id)}`)).text);
     ok(saved.messages.length >= 2 && !saved.running, 'the saved session has both messages and is not running');
-    // the session shows in the Study list
+    // the session shows in the left column, and Practice from the + composer opens a second one
     await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
-    await page.locator('.list-row', { hasText: 'Shear force in beams' }).first().waitFor({ timeout: 20000 });
-    ok(true, 'the session is listed on the Study page');
-    // practise from Just begin
-    await page.locator('.page:not([hidden])').getByRole('radio', { name: /Just begin/ }).click();
-    await page.locator('.page:not([hidden])').getByLabel('What do you want to study?').fill('Bending moment');
-    await page.locator('.page:not([hidden])').getByRole('button', { name: 'Practise', exact: true }).click();
-    await page.waitForSelector('.sess-head', { timeout: 20000 });
-    ok(/#\/session\//.test(page.url()), 'Practise opens a session too');
+    await openList(page);
+    await page.locator('.st-row', { hasText: 'Shear force in beams' }).first().waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: 'New session' }).first().click();
+    ok(true, 'the session is listed in the left column');
+    await page.getByRole('radio', { name: 'Practice' }).click();
+    await page.locator('.page:not([hidden]) #new-input').fill('Bending moment');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.waitForSelector('.sess-composer', { timeout: 20000 });
+    ok(/#\/session\//.test(page.url()), 'Practice opens a session too');
+    // a file added with +: shown as a chip, sent as a source, listed when the session is opened again
+    await newSession(page);
+    await page.locator('input[aria-label="Upload files"]').setInputFiles({ name: 'beams.txt', mimeType: 'text/plain', buffer: Buffer.from('Shear force is the sum of vertical forces on one side of a cut.') });
+    await page.locator('.st-chip', { hasText: 'beams.txt' }).waitFor({ timeout: 10000 });
+    await page.locator('.page:not([hidden]) #new-input').fill('Use my notes');
+    await page.getByRole('button', { name: 'Send', exact: true }).click();
+    await page.waitForSelector('.sess-composer', { timeout: 20000 });
+    await page.locator('.st-attached', { hasText: 'beams.txt' }).waitFor({ timeout: 10000 });
+    ok(true, 'an added file shows as a chip, then is listed in its session');
   } finally { await ctx.close(); }
 
   // the daily limit: a second API with no answers left (and the guard that refuses it on Vercel)
@@ -250,6 +267,49 @@ try {
     await ctx.setOffline(false);
     await page.waitForFunction(() => !document.querySelector('.sess-waiting'), null, { timeout: 10000 });
     ok(log[0]?.input?.text === 'typed offline', 'back online: the waiting message is sent');
+    await ctx.close();
+  }
+  // 8. the Hub picker never blocks the page: a failed load, a slow load, Escape, the close button and the backdrop
+  for (const [w, h] of [[375, 812], [1280, 800]]) {
+    const { page, ctx } = await open(w, h);
+    const hub = async (route) => { await page.unroute('**/api/library?**'); await page.route('**/api/library?**', route); };
+    const openHub = async () => { await page.getByRole('button', { name: 'Add photos or files' }).click(); await page.getByRole('button', { name: /From the Hub/ }).click(); await page.getByRole('dialog', { name: 'Hub files' }).waitFor({ timeout: 5000 }); };
+    const usable = async (what) => {
+      ok(await page.locator('.more, .more-scrim').count() === 0, `${w}px ${what}: no sheet or backdrop is left`);
+      ok(await page.evaluate(() => getComputedStyle(document.body).overflow !== 'hidden'), `${w}px ${what}: the page is not scroll-locked`);
+      await page.locator('#new-input').fill(`typed after ${what}`);
+      ok((await page.locator('#new-input').inputValue()) === `typed after ${what}`, `${w}px ${what}: the page takes typing`);
+      await page.locator('#new-input').fill('');
+    };
+    await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#new-input').waitFor({ timeout: 20000 });
+    // the hub API fails: a plain line and Try again inside the sheet, Escape closes it
+    await hub((route) => route.abort());
+    await openHub();
+    await page.locator('.more [role=alert]').waitFor({ timeout: 5000 });
+    ok(await page.locator('.more').getByRole('button', { name: 'Try again' }).count() === 1, `${w}px a failed load shows a line and Try again inside the sheet`);
+    await page.keyboard.press('Escape');
+    ok(await page.evaluate(() => document.activeElement?.getAttribute('aria-label') === 'Add photos or files'), `${w}px focus returns to the + button`);
+    await usable('a failed load');
+    // slow: a skeleton inside the sheet; the close button works while it waits, and the late answer opens nothing
+    await hub(async (route) => { await new Promise((r) => setTimeout(r, 3000)); await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [{ id: '1', name: 'CAT 1.pdf', paper: true }] }) }).catch(() => {}); });
+    await openHub();
+    ok(await page.locator('.more [role=status][aria-label="Loading files"]').count() === 1, `${w}px a slow load shows a skeleton inside the sheet`);
+    await page.locator('.more').getByRole('button', { name: 'Close' }).click();
+    await usable('a slow load closed by its button');
+    await page.waitForTimeout(3300);
+    ok(await page.locator('.more, .more-scrim').count() === 0, `${w}px the late answer opens nothing`);
+    // the backdrop closes it; a pick adds a chip
+    await hub((route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [{ id: '1', name: 'CAT 1.pdf', paper: true }, { id: '2', name: 'Beams notes.docx' }] }) }));
+    await openHub();
+    await page.locator('.more').getByRole('checkbox', { name: 'Select CAT 1.pdf' }).waitFor({ timeout: 5000 });
+    await page.mouse.click(5, 5);
+    await usable('a tap on the backdrop');
+    await openHub();
+    await page.locator('.more').getByRole('checkbox', { name: 'Select CAT 1.pdf' }).check();
+    await page.locator('.more').getByRole('button', { name: /Add to session \(1\)/ }).click();
+    await page.locator('.st-chip', { hasText: 'CAT 1.pdf' }).waitFor({ timeout: 5000 });
+    await usable('adding a file');
     await ctx.close();
   }
   // 8. shots and axe

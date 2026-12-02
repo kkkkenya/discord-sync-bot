@@ -3,6 +3,7 @@ import { api } from './api.js';
 import { Icon } from './icons.jsx';
 import Rich from './Rich.jsx';
 import AskPassage, { askAbout } from './AskPassage.jsx';
+import Sheet from './Sheet.jsx';
 
 // The notes bar: clips pinned from anywhere in Crux and notes you write, kept in your account (data.stickies).
 // Laptop: a column fixed on the right that folds into a slim rail (remembered), giving the page its width back.
@@ -114,6 +115,12 @@ export default function StickyBar({ s, unit, onProblem }) {
   useEffect(() => { setNotes(s.data.stickies); }, [s.data.stickies]);
   const [draft, setDraft] = useState('');
   const [open, setOpen] = useState(false); // the phone strip pulled up
+  const [sheet, setSheet] = useState(false); // phones: More > Notes opens the notes as a sheet
+  useEffect(() => {
+    const show = () => setSheet(true);
+    window.addEventListener('crux-notes', show);
+    return () => window.removeEventListener('crux-notes', show);
+  }, []);
   const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLD) === '1'; } catch { return false; } }); // the laptop column
   const fold = (f) => { setFolded(f); try { localStorage.setItem(FOLD, f ? '1' : '0'); } catch { /* private window */ } };
   const dragged = useRef(null);
@@ -158,6 +165,23 @@ export default function StickyBar({ s, unit, onProblem }) {
     return () => window.removeEventListener('crux-pin', pin);
   });
   const newest = shown[0];
+  const noteTools = (
+    <>
+      <form className="notes-add" onSubmit={(e) => { e.preventDefault(); create(draft); setDraft(''); }}>
+            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder="Write or paste a note. Maths in $…$"
+              aria-label="New note" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form.requestSubmit(); }} />
+            <button className="btn" disabled={!draft.trim()}>Add</button>
+          </form>
+          {shown.length ? (
+            <ul className="notes-list">
+              {shown.map((n) => (
+                <Note key={n.id} n={n} unit={unit} change={(f) => change(n, f)} remove={() => remove(n)}
+                  onDragStart={() => { dragged.current = n; }} onDrop={() => drop(n)} />
+              ))}
+            </ul>
+          ) : <p className="muted small notes-empty">Select a formula, a step or a definition anywhere in Crux and tap <b>Pin to notes</b>. It stays here while you work, ready to copy.</p>}
+    </>
+  );
   return (
     <>
       <PinButton onPin={(range) => create(selectionText(range), sourceOf(range.startContainer, unit))}
@@ -181,21 +205,10 @@ export default function StickyBar({ s, unit, onProblem }) {
             <h2><Icon name="notes" /> Notes{unit ? <span className="muted"> · {unit}</span> : null}</h2>
             <button type="button" className="iconbtn notes-fold" aria-expanded="true" aria-label="Hide notes" title="Hide notes" onClick={() => fold(true)}><Icon name="chevron" /></button>
           </div>
-          <form className="notes-add" onSubmit={(e) => { e.preventDefault(); create(draft); setDraft(''); }}>
-            <textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={2} maxLength={2000} placeholder="Write or paste a note. Maths in $…$"
-              aria-label="New note" onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) e.currentTarget.form.requestSubmit(); }} />
-            <button className="btn" disabled={!draft.trim()}>Add</button>
-          </form>
-          {shown.length ? (
-            <ul className="notes-list">
-              {shown.map((n) => (
-                <Note key={n.id} n={n} unit={unit} change={(f) => change(n, f)} remove={() => remove(n)}
-                  onDragStart={() => { dragged.current = n; }} onDrop={() => drop(n)} />
-              ))}
-            </ul>
-          ) : <p className="muted small notes-empty">Select a formula, a step or a definition anywhere in Crux and tap <b>Pin to notes</b>. It stays here while you work, ready to copy.</p>}
+          {noteTools}
         </div>
       </aside>
+      {sheet && <Sheet title={`Notes${unit ? ` · ${unit}` : ''}`} size="big" focus="textarea" onClose={() => setSheet(false)}><div className="notes-body">{noteTools}</div></Sheet>}
     </>
   );
 }

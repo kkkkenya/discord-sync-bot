@@ -1,19 +1,18 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { href, useRoute } from '../route.js';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../icons.jsx';
+import Sheet from '../Sheet.jsx';
 import { cleanMarkdown } from '../notes-parse.js';
 import Markdown, { copyText } from '../md/Markdown.jsx';
 import { dismiss, getSession, OFFLINE_LINE, sendTurn } from './api.js';
 import { AnsweredCard, ConcludeCard, PlanCard, ProblemCard, QuestionCard, ThinkingBubble } from './Cards.jsx';
 import { canCarryOn, dismissedAnswer, failedLine, optimisticFor, pausedAfterCheck, pendingOf, planOf, problemOf, toolQuestionKind, viewOf } from './model.js';
 
-// #/session/<id>: one tutor session. Messages take the whole screen, one card at a time needs an answer, and the
+// One tutor session, embedded in the Study screen (study/Study.jsx draws the header and the left column). Messages take the whole screen, one card at a time needs an answer, and the
 // composer sits above the keyboard. The turn is a stream (api.js); the saved record is read again when it settles.
 const WAIT_KEY = (id) => `crux-tutor-wait:${id}`;
 const readWait = (id) => { try { const w = JSON.parse(localStorage.getItem(WAIT_KEY(id))); return Array.isArray(w) ? w : []; } catch { return []; } };
 const saveWait = (id, list) => { try { if (list.length) localStorage.setItem(WAIT_KEY(id), JSON.stringify(list)); else localStorage.removeItem(WAIT_KEY(id)); } catch { /* private window */ } };
 const LIVE = 'c_live';
-let open = 0; // screens open now (the app can briefly hold two while it swaps pages)
 const QUESTION = /^tool-(probe|quiz|explain|recall|ask_user_question)$/;
 const fine = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
@@ -22,36 +21,17 @@ function Dots() { return <span className="sess-dots" aria-hidden="true"><i /><i 
 
 function PlanSheet({ plan, onClose }) {
   return (
-    <div className="sess-scrim" onClick={onClose}>
-      <section className="sess-sheet" role="dialog" aria-modal="true" aria-label="Study plan" onClick={(e) => e.stopPropagation()}>
-        <header><h2>Plan for this session</h2><button type="button" className="navbtn" onClick={onClose} aria-label="Close plan"><Icon name="close" /></button></header>
-        <ol className="sess-steps">
-          {plan.nodes.map((n) => <li key={n.id} data-status={n.status}><b>{n.title}</b>{n.summary && <span className="row-sub">{n.summary}</span>}</li>)}
-        </ol>
-      </section>
-    </div>
+    <Sheet title="Plan for this session" onClose={onClose}>
+      <ol className="sess-steps">
+        {plan.nodes.map((n) => <li key={n.id} data-status={n.status}><b>{n.title}</b>{n.summary && <span className="row-sub">{n.summary}</span>}</li>)}
+      </ol>
+    </Sheet>
   );
 }
 
-// The app keeps pages it has left (hidden). A hidden copy draws nothing and loads nothing; the visible one does the work.
-export default function Session({ id }) {
-  const holder = useRef(null);
-  const [shown, setShown] = useState(true);
-  useLayoutEffect(() => {
-    const page = holder.current?.closest('.page');
-    if (!page) return undefined;
-    const see = () => setShown(!page.hidden);
-    see();
-    const mo = new MutationObserver(see);
-    mo.observe(page, { attributes: true, attributeFilter: ['hidden'] });
-    return () => mo.disconnect();
-  }, []);
-  return <div ref={holder} className="sess-holder">{shown && <SessionLive key={id} id={id} />}</div>;
-}
-
-function SessionLive({ id }) {
-  const route = useRoute();
-  const active = route.name === 'session' && route.rest[0] === id;
+// first: { text } (the student's first message, sent once the session record is loaded); onFirstSent clears it.
+// filesNow: names to list when the saved record has no sources yet. onInfo({ title, left, kind }) and onSettled() tell the screen around it.
+export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onSettled }) {
   const [rec, setRec] = useState(null);
   const [problem, setProblem] = useState('');
   const [extra, setExtra] = useState([]); // record lines added since the last load: the student's input, then the turn's
@@ -64,28 +44,10 @@ function SessionLive({ id }) {
   const [waiting, setWaiting] = useState(() => readWait(id));
   const [planOpen, setPlanOpen] = useState(false);
   const body = useRef(null);
-  const root = useRef(null);
+  const firstDone = useRef(false);
   const stick = useRef(true);
   const counter = useRef(0);
   const busyRef = useRef(false);
-
-  // while a session is open the app's bars shrink to this screen's own header
-  useEffect(() => {
-    if (!active) return undefined;
-    open += 1;
-    document.body.classList.add('in-session');
-    return () => { open -= 1; if (open <= 0) document.body.classList.remove('in-session'); };
-  }, [active]);
-  // keep the composer above the on-screen keyboard
-  useEffect(() => {
-    const vv = window.visualViewport;
-    const el = root.current;
-    if (!vv || !el || !active) return undefined;
-    const fit = () => { el.style.setProperty('--sess-h', `${Math.round(vv.height)}px`); el.style.setProperty('--sess-top', `${Math.round(vv.offsetTop)}px`); };
-    fit();
-    vv.addEventListener('resize', fit); vv.addEventListener('scroll', fit);
-    return () => { vv.removeEventListener('resize', fit); vv.removeEventListener('scroll', fit); };
-  }, [active, rec]);
 
   const load = useCallback(async () => {
     try {
@@ -162,8 +124,9 @@ function SessionLive({ id }) {
     const v = await load();
     if (spent) setLeft(0);
     setPhase(v?.running ? 'still' : 'idle');
+    onSettled?.();
     return true;
-  }, [id, load, messages, onEvent]);
+  }, [id, load, messages, onEvent, onSettled]);
 
   // a message typed offline goes when the connection is back
   useEffect(() => {
@@ -179,6 +142,15 @@ function SessionLive({ id }) {
     if (rec && phase === 'idle') go();
     return () => window.removeEventListener('online', go);
   }, [id, rec, phase, send]);
+
+  // the first message of a new session goes as soon as the empty record is loaded
+  useEffect(() => {
+    if (!first || firstDone.current || !rec) return;
+    firstDone.current = true;
+    onFirstSent?.();
+    send({ type: 'text', text: first.text });
+  }, [first, rec, send, onFirstSent]);
+  useEffect(() => { onInfo?.({ title: rec?.title, left, kind: rec?.kind }); }, [rec?.title, rec?.kind, left, onInfo]);
 
   const skipQuestion = async () => {
     if (!pending) return;
@@ -206,14 +178,11 @@ function SessionLive({ id }) {
     copyText(text).then((ok) => { b.textContent = ok ? 'Copied' : 'Could not copy'; setTimeout(() => { b.textContent = 'Copy'; }, 1600); });
   };
 
-  if (problem === 'not-found') return <div className="empty"><h1>That session isn't here</h1><a className="btn" href={href('study')}>Back to Study</a></div>;
+  if (problem === 'not-found') return <div className="sess-body"><div className="sess-col"><h2>That session isn't here</h2><p className="row-sub">It may have been deleted. Pick another from the list, or start a new one.</p></div></div>;
   if (!rec) {
     return (
-      <div className="sess" ref={root}>
-        <header className="sess-head"><a className="navbtn" href={href('study')} aria-label="Back to Study"><Glyph d="M15 5l-7 7 7 7" /></a><h1>Session</h1></header>
-        <div className="sess-body" aria-busy="true">
-          {problem ? <p className="notice bad" role="alert">{problem} <button type="button" className="btn plain" onClick={load}>Try again</button></p> : <div className="sess-col"><div className="skeleton" style={{ height: 24, width: '70%' }} /><div className="skeleton" style={{ height: 120 }} /></div>}
-        </div>
+      <div className="sess-body" aria-busy="true">
+        {problem ? <p className="notice bad" role="alert">{problem} <button type="button" className="btn plain" onClick={load}>Try again</button></p> : <div className="sess-col"><div className="skeleton" style={{ height: 24, width: '70%' }} /><div className="skeleton" style={{ height: 120 }} /></div>}
       </div>
     );
   }
@@ -229,15 +198,12 @@ function SessionLive({ id }) {
     if (!pending && !failed && canCarryOn(messages)) chips.push(['Carry on', () => send({ type: 'continue' })]);
   }
 
+  const sources = (rec.sources?.length ? rec.sources.map((x) => x.name) : filesNow).filter(Boolean);
   return (
-    <div className="sess" ref={root}>
-      <header className="sess-head">
-        <a className="navbtn" href={href('study')} aria-label="Back to Study"><Glyph d="M15 5l-7 7 7 7" /></a>
-        <h1 title={rec.title}>{rec.title || 'Session'}</h1>
-        {left != null && <span className="chip sess-left" role="status" aria-live="polite" data-zero={left === 0 || undefined}><span className="num">{left}</span> left today</span>}
-      </header>
+    <>
       <div className="sess-body" ref={body} onScroll={onScroll}>
         <div className="sess-col">
+          {sources.length > 0 && <ul className="st-chips st-attached" aria-label="Files in this session">{sources.map((n, i) => <li key={`${n}${i}`} className="st-chip"><Icon name="file" /><span className="st-chip-name">{n}</span></li>)}</ul>}
           {view.map((m, mi) => {
             if (m.role === 'user') {
               return m.parts.map((p, pi) => {
@@ -282,14 +248,14 @@ function SessionLive({ id }) {
           )}
         </div>
       </div>
-      <footer className="sess-dock">
+      <footer className="sess-dock glass">
         {plan && <button type="button" className="sess-planstrip" onClick={() => setPlanOpen(true)} aria-haspopup="dialog"><span className="num">Step {plan.at + 1} of {plan.nodes.length}</span><span className="sess-plan-title">{plan.current.title}</span><Glyph d="M6 15l6-6 6 6" /></button>}
         {chips.length > 0 && <div className="sess-chips">{chips.map(([label, fn]) => <button key={label} type="button" className="chip" onClick={fn}>{label}</button>)}</div>}
         {pending ? (
           <p className="sess-hint">Answer the question above, or skip it.</p>
         ) : (
           <form className="sess-composer" onSubmit={(e) => { e.preventDefault(); submitText(); }}>
-            <label className="sr-only" htmlFor="sess-input">Your message</label>
+            <label className="visually-hidden" htmlFor="sess-input">Your message</label>
             <textarea
               id="sess-input" rows={1} value={draft} placeholder={placeholder} disabled={running}
               onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
@@ -303,11 +269,11 @@ function SessionLive({ id }) {
                 }
               }}
             />
-            <button type="submit" className="btn primary sess-send" disabled={running || !draft.trim()} aria-label="Send">{running ? 'Sending…' : 'Send'}</button>
+            <button type="submit" className="btn primary sess-send" disabled={running || !draft.trim()} aria-label="Send">{running ? '…' : <Icon name="send" />}</button>
           </form>
         )}
       </footer>
       {planOpen && plan && <PlanSheet plan={plan} onClose={() => setPlanOpen(false)} />}
-    </div>
+    </>
   );
 }

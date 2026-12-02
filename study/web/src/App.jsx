@@ -9,7 +9,6 @@ import StickyBar from './StickyBar.jsx';
 import DoneBar from './DoneBar.jsx';
 import { AnswersLeft, NoAiLeft } from './Allowance.jsx';
 
-const Session = lazy(() => import('./session/Session.jsx')); // the tutor session screen, with its renderer
 const PdfViewer = lazy(() => import('./PdfViewer.jsx')); // only when a file is opened
 import PromptBuilder from './PromptBuilder.jsx';
 import { Icon } from './icons.jsx';
@@ -20,7 +19,7 @@ import Nav from './Nav.jsx';
 import PractiseQuestions from './PractiseQuestions.jsx';
 import { go as goTo, href, unitCode, unitSlug, useRoute } from './route.js';
 import Settings from './Settings.jsx';
-import StartStudying from './StartStudying.jsx';
+import Study from './study/Study.jsx';
 import { IntakePage, PlanPage } from './PlanPages.jsx';
 import Teach from './Teach.jsx';
 import Today from './Today.jsx';
@@ -257,10 +256,8 @@ export default function App({ user }) {
           {tab === 'sheet' && <div className="sheet-tab"><Kit {...props} unit={u.code} /></div>}
         </>
       );
-    } else if (page === 'study') {
-      content = <StartStudying {...props} go={goTo} />;
-    } else if (page === 'session') {
-      content = <Suspense fallback={<div className="skeleton" style={{ height: 120 }} />}><Session id={r.rest[0]} /></Suspense>;
+    } else if (page === 'study' || page === 'session') {
+      content = <Study {...props} id={page === 'session' ? r.rest[0] : ''} go={goTo} />;
     } else if (page === 'intake') {
       content = <IntakePage s={s} refresh={refresh} />;
     } else if (page === 'plan') {
@@ -295,7 +292,7 @@ export default function App({ user }) {
     }
     return content;
   };
-  const key = `${page}/${route.rest.join('/')}${page === 'unit' ? '' : `|${unit}`}`;
+  const key = page === 'study' || page === 'session' ? `study|${unit}` : `${page}/${route.rest.join('/')}${page === 'unit' ? '' : `|${unit}`}`; // Study and its sessions are one screen
   alive.current = [{ key, route, unit, focus }, ...alive.current.filter((x) => x.key !== key)].slice(0, Math.max(1, keptPages()));
   let content = (
     <>

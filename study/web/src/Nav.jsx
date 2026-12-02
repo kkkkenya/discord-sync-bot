@@ -1,16 +1,11 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { api } from './api.js';
 import { Icon } from './icons.jsx';
+import MoreSheet from './MoreSheet.jsx';
+import { BAR, MORE_PAGES } from './nav-items.js';
 import { go, href, unitSlug } from './route.js';
 import { onSync, push } from './sync.js';
 
-const TABS = [
-  { id: 'today', label: 'Today' },
-  { id: 'units', label: 'Units' },
-  { id: 'files', label: 'Files' },
-  { id: 'practise', label: 'Practise' },
-  { id: 'insights', label: 'Insights' },
-];
 const ACTIONS = [
   ['Today', href('today')], ['Units', href('units')], ['Hub files', href('files')], ['Practise questions', href('practise', 'questions')],
   ['Explain it', href('practise', 'explain')], ['Timed paper', href('practise', 'timed')], ['Insights', href('insights')],
@@ -92,45 +87,25 @@ const readyUnits = (library = {}) => {
   return [...by.values()].sort((a, b) => b.latest.localeCompare(a.latest));
 };
 
-// Slides the pale pill under the current tab. Widths come from each label, so it follows the font.
-function useIndicator(ref, page, vertical) {
-  useLayoutEffect(() => {
-    const place = () => {
-      const el = ref.current;
-      if (!el) return;
-      const tabs = [...el.querySelectorAll('.tab')], ind = el.querySelector('.ind');
-      const i = tabs.findIndex((t) => t.getAttribute('aria-current') === 'page');
-      const full = (t) => 44 + t.querySelector('.lab').scrollWidth + 7;
-      ind.style.opacity = i < 0 ? 0 : 1;
-      // a page with no tab of its own (Focus, Prompt builder): every tab back to an icon, no empty gap left behind
-      if (i < 0) { if (!vertical) tabs.forEach((t) => { t.style.width = '44px'; }); return; }
-      if (vertical) { ind.style.top = `${tabs[i].offsetTop}px`; ind.style.width = `${full(tabs[i])}px`; return; }
-      let left = 4;
-      tabs.forEach((t, j) => { const w = j === i ? full(t) : 44; t.style.width = `${w}px`; if (j < i) left += w; });
-      ind.style.left = `${left}px`; ind.style.width = `${full(tabs[i])}px`;
-    };
-    place();
-    document.fonts?.ready.then(place);
-    addEventListener('resize', place); // turning the phone, or a tablet crossing into the phone layout
-    return () => removeEventListener('resize', place);
-  }, [ref, page, vertical]);
-}
-
-// The nav. Phones: glass top bar (unit, search, bell, account) and a floating tab pill. 768px+: a floating rail.
+// The nav. Phones: a slim top bar (unit, search, bell) and one bottom bar, Study, Today, Units, More, each with its
+// label. 768px+: a rail with the same four. More opens the grouped sheet (MoreSheet.jsx).
 // Search and the bell open a glass panel; Esc or a tap elsewhere closes it.
 export default function Nav({ s, unit, setUnit, page, tab }) {
   const wide = useWide();
   const unitTitle = s.data.units.find((u) => u.code === unit)?.title || '';
   const [open, setOpen] = useState(null); // 'unit' | 'search' | 'bell'
   const [query, setQuery] = useState('');
-  const pill = useRef(null), rail = useRef(null);
-  useIndicator(pill, page, false);
-  useIndicator(rail, page, true);
+  const [more, setMore] = useState(false);
+  // which bar item is the current place; a page under More lights More
+  const here = (id) => (id === 'study' ? page === 'study' || page === 'session'
+    : id === 'today' ? page === 'today'
+    : id === 'units' ? page === 'units' || page === 'unit'
+    : MORE_PAGES.includes(page));
   // picking a unit keeps you where you are: a unit page moves to the same tab of the new unit, other pages just follow it
   const pickUnit = (code) => { setUnit(code); setOpen(null); if (page === 'unit') go(href('unit', unitSlug(code), tab || 'topics')); };
-  const toggle = (what) => { setOpen((o) => (o === what ? null : what)); setQuery(''); setPick(0); };
+  const toggle = (what) => { setOpen((o) => (o === what ? null : what)); setMore(false); setQuery(''); setPick(0); };
   const [pick, setPick] = useState(0); // the result the arrow keys are on
-  useEffect(() => { setOpen(null); }, [page, unit]);
+  useEffect(() => { setOpen(null); setMore(false); }, [page, unit]);
   // the search bar at the top of each page, Ctrl+K (⌘K) and "/" open search
   useEffect(() => {
     const show = () => { setOpen('search'); setQuery(''); setPick(0); };
@@ -203,6 +178,12 @@ export default function Nav({ s, unit, setUnit, page, tab }) {
       <Icon name={full.on ? 'shrink' : 'expand'} />
     </button>
   );
+  const barItem = (b) => (b.to ? (
+    <a key={b.id} className="tab" href={b.to} aria-current={here(b.id) ? 'page' : undefined}><Icon name={b.icon} /><span className="lab">{b.label}</span></a>
+  ) : (
+    <button key={b.id} type="button" className="tab" aria-haspopup="dialog" aria-expanded={more} aria-current={!more && here(b.id) ? 'page' : undefined}
+      onClick={() => { setOpen(null); setMore((m) => !m); }}><Icon name={b.icon} /><span className="lab">{b.label}</span></button>
+  ));
   const bellBtn = (
     <button className="navbtn" type="button" aria-label={unread ? 'Notifications, new' : 'Notifications'} aria-expanded={open === 'bell'} onClick={openBell} data-tip="Notifications">
       <Icon name="bell" />{unread && <span className="dotbadge" />}
@@ -220,31 +201,25 @@ export default function Nav({ s, unit, setUnit, page, tab }) {
             <span className="spacer" />
           </>
         )}
-        {open !== 'search' && <a className="navbtn" href={href('focus')} aria-label="Focus timer" aria-current={page === 'focus' ? 'page' : undefined}><Icon name="timer" /></a>}
         <button className="navbtn" type="button" aria-label={open === 'search' ? 'Close search' : 'Search'} aria-expanded={open === 'search'} onClick={() => toggle('search')}>
           <Icon name={open === 'search' ? 'close' : 'search'} />
         </button>
         {bellBtn}
-        {open !== 'search' && fullBtn}
-        <a className="navbtn" href={href('settings')} aria-label="Settings"><Icon name="user" /></a>
       </header>
 
-      <nav className="tabpill glass" aria-label="Sections" ref={pill}>
-        <span className="ind" />
-        {TABS.map((t) => <a key={t.id} className="tab" href={href(t.id)} aria-current={page === t.id || (t.id === 'units' && page === 'unit') ? 'page' : undefined}><Icon name={t.id} /><span className="lab">{t.label}</span></a>)}
+      <nav className="tabbar glass" aria-label="Sections">
+        {BAR.map(barItem)}
       </nav>
 
-      <nav className="rail glass" aria-label="Sections" ref={rail}>
+      <nav className="rail glass" aria-label="Sections">
         <button className="railunit num" type="button" aria-expanded={open === 'unit'} aria-label={`${unit} ${unitTitle}, change unit`} onClick={() => toggle('unit')} data-tip={`${unit} · ${unitTitle}`}>{unit.split(' ').pop()}</button>
-        <span className="ind" />
-        {TABS.map((t) => <a key={t.id} className="tab" href={href(t.id)} data-tip={t.label} aria-current={page === t.id || (t.id === 'units' && page === 'unit') ? 'page' : undefined}><Icon name={t.id} /><span className="lab">{t.label}</span></a>)}
+        {BAR.map(barItem)}
         <span className="sep" />
-        <a className="navbtn" href={href('focus')} aria-label="Focus timer" data-tip="Focus" aria-current={page === 'focus' ? 'page' : undefined}><Icon name="timer" /></a>
-        <a className="navbtn" href={href('deeper')} aria-label="Prompt builder" data-tip="Prompt builder" aria-current={page === 'deeper' ? 'page' : undefined}><Icon name="prompt" /></a>
         {bellBtn}
         {fullBtn}
-        <a className="navbtn" href={href('settings')} aria-label="Settings" data-tip="Settings"><Icon name="settings" /></a>
       </nav>
+
+      {more && <MoreSheet unit={unit} wide={wide} page={page} onClose={() => setMore(false)} />}
 
       {open === 'unit' && (
         <div className="panel glass" role="dialog" aria-label="Your units">

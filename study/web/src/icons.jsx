@@ -28,5 +28,13 @@ const P = {
   trash: <><path d="M5 7h14M10 7V5h4v2M7 7l1 12.5h8L17 7" /></>,
   globe: <><circle cx="12" cy="12" r="8.5" /><path d="M3.5 12h17M12 3.5c2.5 2.6 2.5 14.4 0 17M12 3.5c-2.5 2.6-2.5 14.4 0 17" /></>,
   notes: <><path d="M5.5 4.5h13v10l-5 5h-8z" /><path d="M13.5 19.5v-5h5M8.5 8.5h7M8.5 11.5h4" /></>,
+  study: <><path d="M4.5 6.5c2.8-1.3 5.2-1.3 7.5.5 2.3-1.8 4.7-1.8 7.5-.5v12c-2.8-1.3-5.2-1.3-7.5.5-2.3-1.8-4.7-1.8-7.5-.5z" /><path d="M12 7v12" /></>,
+  more: <><circle cx="6" cy="12" r="1.4" /><circle cx="12" cy="12" r="1.4" /><circle cx="18" cy="12" r="1.4" /></>,
+  explain: <><path d="M9 17.5h6M10 20.5h4" /><path d="M12 3.5a5.5 5.5 0 0 0-3.3 9.9c.5.4.8 1 .8 1.6v.5h5V15c0-.6.3-1.2.8-1.6A5.5 5.5 0 0 0 12 3.5z" /></>,
+  paper: <><path d="M6.5 3.5h8l3 3v14h-11z" /><path d="M9 11h6M9 14h6M9 17h3.5" /></>,
+  import: <><path d="M12 4v10M8 10.5l4 4 4-4" /><path d="M5 15.5v3a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5v-3" /></>,
+  plus: <><circle cx="12" cy="12" r="8.5" /><path d="M12 8v8M8 12h8" /></>,
+  install: <><rect x="7" y="3.5" width="10" height="17" rx="2" /><path d="M12 8v5M9.8 11.2L12 13.4l2.2-2.2M11 17.5h2" /></>,
+  signout: <><path d="M10 4.5H6.5A1.5 1.5 0 0 0 5 6v12a1.5 1.5 0 0 0 1.5 1.5H10" /><path d="M14 8l4 4-4 4M18 12H9.5" /></>,
 };
 export const Icon = ({ name }) => <svg className="icon" viewBox="0 0 24 24" aria-hidden="true">{P[name]}</svg>;

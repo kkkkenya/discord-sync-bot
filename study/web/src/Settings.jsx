@@ -105,6 +105,11 @@ export default function Settings({ s, user, unit, refresh, notify, onClose, onPr
           {mem?.high && <p className="notice" role="status">That's a lot for this device. Keep fewer pages open, or clear the cache.</p>}
           <div className="actions start"><button type="button" className="btn" onClick={clearCache}>Clear cache</button></div>
         </div>
+        <div className="card">
+          <h2 className="card-title">About Crux</h2>
+          <p className="row-sub">The tutor is built on LearnHarness (AGPL-3.0).</p>
+          <p><a href="https://github.com/kkkkenya/discord-sync-bot" target="_blank" rel="noopener noreferrer">Source code</a></p>
+        </div>
         <AboutYou notify={notify} onProblem={onProblem} />
         <InstallCard notify={notify} />
         {s.data.units.length > 0 && <ImportNotes s={s} unit={unit} refresh={refresh} notify={notify} onProblem={onProblem} />}

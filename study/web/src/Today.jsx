@@ -3,6 +3,8 @@ import PasteDates from './PasteDates.jsx';
 import { Icon } from './icons.jsx';
 import { InstallNote } from './Install.jsx';
 import { href, unitSlug } from './route.js';
+import { nextPlanStep, startPlanStep } from './StudyPlan.jsx';
+import { useState } from 'react';
 
 const daysText = (p) => (p.days == null ? 'TBA' : p.days < 0 ? 'Passed' : p.days === 0 ? 'Today' : `${p.days} day${p.days === 1 ? '' : 's'}`);
 const dateText = (iso) => new Date(`${iso}T12:00:00+03:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Africa/Nairobi' });
@@ -17,6 +19,7 @@ const agoText = (n) => (n == null ? 'Not started' : n >= 14 ? `${Math.floor(n / 
 // Today: a greeting, then what's urgent (a paper within 3 days and what to do for it), the next action with Start,
 // the rest as a short list, then three small boards (dates ahead, weak spots, not revised lately) and every unit.
 export default function Today({ s, go, refresh, notify, user }) {
+  const [starting, setStarting] = useState(false);
   if (!s.data.units.length) return <FirstRun s={s} refresh={refresh} />;
   const title = Object.fromEntries(s.data.units.map((u) => [u.code, u.title]));
   const strip = s.data.units.map((u) => ({ code: u.code, title: u.title, ...s.units[u.code] })).sort((a, b) => (a.days ?? 999) - (b.days ?? 999));
@@ -27,6 +30,13 @@ export default function Today({ s, go, refresh, notify, user }) {
   const [first, ...rest] = s.next.filter((a) => !urgentSet.has(a.unit));
   const open = (a) => (e) => { e.preventDefault(); go(a.focus.section, a.focus); };
   const name = (user?.name || '').split(/\s+/)[0];
+  // the study plan's next unstarted step takes "Next up"; today's own suggestion moves down to "After that"
+  const step = nextPlanStep(s.data.studyPlan, s.data.startedSteps);
+  const startStep = async () => {
+    setStarting(true);
+    try { const id = await startPlanStep(step); await refresh(); location.hash = href('session', id); } catch { notify?.("Couldn't start the session. Try again in a moment."); }
+    setStarting(false);
+  };
   return (
     <div className="today">
       <header className="page-head today-head">
@@ -54,7 +64,21 @@ export default function Today({ s, go, refresh, notify, user }) {
           </ul>
         </section>
       )}
-      {first && (
+      {step && (
+        <div>
+          <h2 className="list-title" id="next-title">Next up</h2>
+          <section className="card nextup" aria-labelledby="next-title">
+            <span className="eyebrow"><span className="udot" /><span><span className="num">{step.unit}</span> · {title[step.unit] || 'Your study plan'}</span></span>
+            <h3>{step.kind === 'practice' ? 'Practise' : 'Learn'}: {step.topic}</h3>
+            <p className="row-sub">{step.why}</p>
+            <div className="nextup-foot">
+              <span className="row-sub num">{step.minutes} min</span>
+              <span><a className="btn plain" href={href('plan')}>Your plan</a> <button type="button" className="btn primary" disabled={starting} onClick={startStep}>{starting ? 'Starting…' : 'Start'}</button></span>
+            </div>
+          </section>
+        </div>
+      )}
+      {first && !step && (
         <div>
           <h2 className="list-title" id="next-title">Next up</h2>
           <section className="card nextup" aria-labelledby="next-title">
@@ -68,11 +92,11 @@ export default function Today({ s, go, refresh, notify, user }) {
           </section>
         </div>
       )}
-      {rest.length > 0 && (
+      {[...(step && first ? [first] : []), ...rest].length > 0 && (
         <div>
           <h2 className="list-title">After that</h2>
           <div className="list">
-            {rest.map((a) => (
+            {[...(step && first ? [first] : []), ...rest].map((a) => (
               <a key={a.unit + a.label} className="list-row" href={a.href} onClick={open(a)}>
                 <span className="row-main">
                   <span>{a.label}</span>

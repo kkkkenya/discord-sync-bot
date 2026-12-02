@@ -9,6 +9,7 @@ import StickyBar from './StickyBar.jsx';
 import DoneBar from './DoneBar.jsx';
 import { AnswersLeft, NoAiLeft } from './Allowance.jsx';
 
+const Session = lazy(() => import('./session/Session.jsx')); // the tutor session screen, with its renderer
 const PdfViewer = lazy(() => import('./PdfViewer.jsx')); // only when a file is opened
 import PromptBuilder from './PromptBuilder.jsx';
 import { Icon } from './icons.jsx';
@@ -19,6 +20,8 @@ import Nav from './Nav.jsx';
 import PractiseQuestions from './PractiseQuestions.jsx';
 import { go as goTo, href, unitCode, unitSlug, useRoute } from './route.js';
 import Settings from './Settings.jsx';
+import StartStudying from './StartStudying.jsx';
+import { IntakePage, PlanPage } from './PlanPages.jsx';
 import Teach from './Teach.jsx';
 import Today from './Today.jsx';
 import Units from './Units.jsx';
@@ -254,6 +257,14 @@ export default function App({ user }) {
           {tab === 'sheet' && <div className="sheet-tab"><Kit {...props} unit={u.code} /></div>}
         </>
       );
+    } else if (page === 'study') {
+      content = <StartStudying {...props} go={goTo} />;
+    } else if (page === 'session') {
+      content = <Suspense fallback={<div className="skeleton" style={{ height: 120 }} />}><Session id={r.rest[0]} /></Suspense>;
+    } else if (page === 'intake') {
+      content = <IntakePage s={s} refresh={refresh} />;
+    } else if (page === 'plan') {
+      content = <PlanPage s={s} refresh={refresh} />;
     } else if (page === 'units') {
       content = <Units {...props} />;
     } else if (page === 'files') {

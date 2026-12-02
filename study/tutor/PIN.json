@@ -1,7 +1,7 @@
 {
-  "commit": "b4d12126abede6250cac0d0f52c77d0f841be1a5",
-  "dirty": true,
-  "syncedAt": "2026-12-02T19:15:07.897Z",
+  "commit": "09c4b614132261491e395cfcd8526a929dc281df",
+  "dirty": false,
+  "syncedAt": "2026-12-02T19:24:56.139Z",
   "files": {
     "lib/code/cases.ts": "09013d28387fc6329f8d75cc557369c94564bd4a",
     "lib/mechanics/beam.ts": "000fe7fdc484e6fe90b4c2283dd7b48fea79d91a",

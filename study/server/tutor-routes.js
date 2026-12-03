@@ -9,6 +9,7 @@ import { TUTOR_SOURCES } from './defs.js';
 import { withSavedDoc } from './doc-store.js';
 import { add, data, save } from './store.js';
 import { tutorStore } from './tutor-store.js';
+import { ingestFile, library } from './ingest.js';
 import { placeWeakSpot } from './weak-spots.js';
 
 export const TUTOR_PATHS = /^\/api\/tutor\//;
@@ -31,9 +32,23 @@ async function relayEngineFor({ user }) {
   return T.relayEngine({ user, call: (purpose, body, signal) => relayCall({ user, body, purpose, signal }) });
 }
 
+// A Hub file's text for a session. Text is extracted when a unit is prepared; a file nobody has prepared yet is read
+// here, now (ingestFile: download from Discord, extract, Gemini OCR for scans), and saved for every student.
 const hubText = async (fileId) => {
-  const [row] = await db.select('crux_file_text', `file_id=eq.${enc(Number(fileId))}&select=name,text,status`);
-  return row?.text ? { name: row.name || 'Hub file', text: row.text } : null;
+  const id = Number(fileId);
+  if (!Number.isFinite(id)) return { error: 'That Hub file was not found.' };
+  const [row] = await db.select('crux_file_text', `file_id=eq.${enc(id)}&select=name,text,status`).catch(() => []);
+  if (row?.text) return { name: row.name || 'Hub file', text: row.text };
+  if (library.files[id]?.text) return { name: library.files[id].name, text: library.files[id].text };
+  const [f] = await db.select('files', `id=eq.${enc(id)}&select=id,name,kind,size,channel_id,message_id,unit_code`).catch(() => []);
+  if (!f) return { error: 'That Hub file was not found.' };
+  const read = () => ingestFile({ ...f, paper: /\b(cat|exam|paper|test|quiz)\b/i.test(f.name) }, f.unit_code).catch((e) => ({ error: e.message }));
+  let out = await read();
+  if (!library.files[id]?.text && /fetch failed|ECONNRESET|ETIMEDOUT|socket/i.test(String(out?.error))) out = await read(); // one retry on a network blip
+  const text = library.files[id]?.text || '';
+  if (text) return { name: f.name, text };
+  console.error('tutor hub read:', id, out?.error);
+  return { error: /tomorrow|queued/.test(String(out?.error)) ? `${f.name} is a scan Crux reads overnight. Add it again tomorrow, or add a photo of the pages.` : `Crux couldn't read the text in ${f.name}. Add a photo or a PDF of it instead.` };
 };
 
 /** Production reader: a photo of notes through Gemini, a scanned PDF through the OCR chain. Returns the text. */
@@ -103,7 +118,7 @@ export function makeTutorRoutes({
         out.push({ name: String(s.name || 'My file').slice(0, 120), text });
       } else if (s?.type === 'hub') {
         const file = await hub(s.fileId);
-        if (!file) throw Object.assign(new Error('That Hub file has no readable text yet.'), { status: 400 });
+        if (!file || file.error) throw Object.assign(new Error(file?.error || 'That Hub file was not found.'), { status: 400 });
         out.push({ name: String(file.name).slice(0, 120), text: file.text });
       } else throw Object.assign(new Error('That source is not one Crux knows.'), { status: 400 });
       chars += out[out.length - 1].text.length;

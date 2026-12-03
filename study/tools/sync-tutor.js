@@ -17,7 +17,7 @@ export const PIN = join(STUDY, 'tutor', 'PIN.json');
 
 // fixplan-j §3.2. Folders copy whole. U1 may add a file here when an import needs it, and says so in its report.
 export const SYNC_LIST = [
-  'src/core/contracts.ts', 'src/core/contracts', 'src/core/native-messages.ts', 'src/core/input-events.ts',
+  'src/core/contracts.ts', 'src/core/contracts', 'src/core/content-reader.ts', 'src/core/native-messages.ts', 'src/core/input-events.ts',
   'src/core/phases.ts', 'src/core/plan-tree.ts', 'src/core/plan-blocks.ts', 'src/core/question-core.ts',
   'src/core/answer-presentation.ts', 'src/core/argument-heal.ts', 'src/core/math-delims.ts', 'src/core/pending.ts',
   'src/core/settings.ts', 'src/core/tool-parts.ts', 'src/core/view.ts',

@@ -63,7 +63,14 @@ async function mock(page, log) {
 
 // on a phone the list is behind the menu button
 const openList = async (page) => { const b = page.getByRole('button', { name: 'Sessions', exact: true }); if (await b.isVisible()) await b.click(); };
-const newSession = async (page) => { await openList(page); await page.getByRole('button', { name: 'New session' }).first().click(); };
+// a new session: from an open session a phone has only Back, which lands on a fresh Study page; elsewhere the
+// list's New session button
+const newSession = async (page) => {
+  if (/#\/session\//.test(page.url())) { await page.goto(page.url().replace(/#\/session\/.*$/, '#/study'), { waitUntil: 'domcontentloaded' }); }
+  const btn = page.getByRole('button', { name: 'New session' }).filter({ visible: true }).first();
+  if (await btn.isVisible().catch(() => false)) await btn.click();
+  await page.locator('[data-new-input]:visible').waitFor({ timeout: 20000 });
+};
 
 // ---- --live: a real browser against the real routes ----
 async function live() {
@@ -84,7 +91,7 @@ async function live() {
     // the chat-first Study screen: no session until the first message, then the same screen is the session
     const before = JSON.parse((await get(`${api}/api/tutor/sessions`)).text).length;
     await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
-    const box = page.locator('.page:not([hidden]) #new-input');
+    const box = page.locator('.page:not([hidden]) [data-new-input]');
     await box.waitFor({ timeout: 20000 });
     ok(/What do you want to learn\?/.test(await box.getAttribute('placeholder')), 'the composer asks "What do you want to learn?"');
     ok(await page.locator('.page:not([hidden]) h1', { hasText: 'Study' }).count() === 1, 'the empty state has one head, "Study"');
@@ -113,11 +120,11 @@ async function live() {
     // the session shows in the left column, and Practice from the + composer opens a second one
     await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
     await openList(page);
-    await page.locator('.st-row', { hasText: 'Shear force in beams' }).first().waitFor({ timeout: 20000 });
-    await page.getByRole('button', { name: 'New session' }).first().click();
+    await page.locator('.st-row:visible', { hasText: 'Shear force in beams' }).first().waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: 'New session' }).filter({ visible: true }).first().click();
     ok(true, 'the session is listed in the left column');
     await page.getByRole('radio', { name: 'Practice' }).click();
-    await page.locator('.page:not([hidden]) #new-input').fill('Bending moment');
+    await page.locator('.page:not([hidden]) [data-new-input]').fill('Bending moment');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.waitForSelector('.sess-composer', { timeout: 20000 });
     ok(/#\/session\//.test(page.url()), 'Practice opens a session too');
@@ -125,7 +132,7 @@ async function live() {
     await newSession(page);
     await page.locator('input[aria-label="Upload files"]').setInputFiles({ name: 'beams.txt', mimeType: 'text/plain', buffer: Buffer.from('Shear force is the sum of vertical forces on one side of a cut.') });
     await page.locator('.st-chip', { hasText: 'beams.txt' }).waitFor({ timeout: 10000 });
-    await page.locator('.page:not([hidden]) #new-input').fill('Use my notes');
+    await page.locator('.page:not([hidden]) [data-new-input]').fill('Use my notes');
     await page.getByRole('button', { name: 'Send', exact: true }).click();
     await page.waitForSelector('.sess-composer', { timeout: 20000 });
     await page.locator('.st-attached', { hasText: 'beams.txt' }).waitFor({ timeout: 10000 });
@@ -277,12 +284,12 @@ try {
     const usable = async (what) => {
       ok(await page.locator('.more, .more-scrim').count() === 0, `${w}px ${what}: no sheet or backdrop is left`);
       ok(await page.evaluate(() => getComputedStyle(document.body).overflow !== 'hidden'), `${w}px ${what}: the page is not scroll-locked`);
-      await page.locator('#new-input').fill(`typed after ${what}`);
-      ok((await page.locator('#new-input').inputValue()) === `typed after ${what}`, `${w}px ${what}: the page takes typing`);
-      await page.locator('#new-input').fill('');
+      await page.locator('.page:not([hidden]) [data-new-input]').fill(`typed after ${what}`);
+      ok((await page.locator('.page:not([hidden]) [data-new-input]').inputValue()) === `typed after ${what}`, `${w}px ${what}: the page takes typing`);
+      await page.locator('.page:not([hidden]) [data-new-input]').fill('');
     };
     await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
-    await page.locator('#new-input').waitFor({ timeout: 20000 });
+    await page.locator('.page:not([hidden]) [data-new-input]').waitFor({ timeout: 20000 });
     // the hub API fails: a plain line and Try again inside the sheet, Escape closes it
     await hub((route) => route.abort());
     await openHub();
@@ -317,7 +324,7 @@ try {
     const { page, ctx } = await open(w, h);
     await page.route('**/api/uploads**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [], credits: { count: 3, goal: 10, until: '2026-12-18', premium: false, earned: false } }) }));
     await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
-    await page.locator('#new-input').waitFor({ timeout: 20000 });
+    await page.locator('.page:not([hidden]) [data-new-input]').waitFor({ timeout: 20000 });
     ok(await page.locator('.st-share').count() === 0, `${w}px no share prompt before a file is added`);
     await page.locator('input[aria-label="Upload files"]').setInputFiles({ name: 'my-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Shear force is the sum of vertical forces on one side of a cut.') });
     await page.locator('.st-share').waitFor({ timeout: 10000 });
@@ -325,8 +332,8 @@ try {
     ok(/10 files/.test(said) && /shared 3/.test(said), `${w}px the prompt names the goal and the count`);
     ok(await page.locator('.st-share').getByRole('link', { name: 'Add to the Hub' }).getAttribute('href') === '#/add-to-hub', `${w}px "Add to the Hub" goes to #/add-to-hub`);
     ok(await page.locator('.st-share').getByRole('button', { name: 'Close' }).count() === 1, `${w}px the prompt has a Close button`);
-    await page.locator('#new-input').fill('still typing');
-    ok(await page.locator('#new-input').inputValue() === 'still typing', `${w}px the prompt does not block the page`);
+    await page.locator('.page:not([hidden]) [data-new-input]').fill('still typing');
+    ok(await page.locator('.page:not([hidden]) [data-new-input]').inputValue() === 'still typing', `${w}px the prompt does not block the page`);
     await page.locator('.st-share').getByRole('button', { name: 'Ask me later' }).click();
     ok(await page.locator('.st-share').count() === 0, `${w}px "Ask me later" hides the prompt`);
     ok(await page.evaluate(() => Number(localStorage.getItem('crux-share-snooze')) > Date.now() + 2.9 * 864e5), `${w}px it is snoozed for 3 days`);

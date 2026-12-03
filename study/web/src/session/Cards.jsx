@@ -1,5 +1,16 @@
 import { useMemo, useState } from 'react';
 import Markdown from '../md/Markdown.jsx';
+import { repairLatex } from '../../../tutor/src/src/core/math-delims.ts';
+import { questionFigureSvg } from '../../../tutor/src/lib/mechanics/question-figure.ts';
+
+// tool text from the model: LaTeX eaten by JSON escapes put back (fixplan-j §15)
+const fix = (s) => (typeof s === 'string' ? repairLatex(s) : s);
+// a question's figure (hand-drawn SVG or a figure spec Crux draws) as an image, so model SVG can never run script
+function QuestionFigure({ figure }) {
+  const svg = typeof figure === 'string' ? questionFigureSvg(figure) : null;
+  if (!svg) return null;
+  return <img className="sess-qfig" alt="Figure for this question" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />;
+}
 import { answerFor, CONFIDENCE_STOPS, DEFAULT_CONFIDENCE_INDEX, questionData } from './model.js';
 
 // The tutor's question, the answered question, the practice problem and its conclusion, the student's own working,
@@ -43,8 +54,9 @@ export function QuestionCard({ pending, onAnswer, onSkip, disabled }) {
   return (
     <section className="sess-card sess-question" aria-label="Question for you">
       <p className="sess-eyebrow">{TITLES[tool] || 'Question'}</p>
-      <Markdown text={qd.question} className="sess-qtext" />
-      {qd.context && <Markdown text={qd.context} className="sess-qmore" />}
+      <Markdown text={fix(qd.question)} className="sess-qtext" />
+      <QuestionFigure figure={input?.figure} />
+      {qd.context && <Markdown text={fix(qd.context)} className="sess-qmore" />}
       {text ? (
         <label className="sess-field">
           <span className="sr-only">Your answer</span>
@@ -55,7 +67,7 @@ export function QuestionCard({ pending, onAnswer, onSkip, disabled }) {
           {qd.options.map((o, i) => (
             <button key={o.value + i} type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={picked.includes(i)} className="sess-option" disabled={disabled} onClick={() => pick(i)}>
               <span className="sess-letter" aria-hidden="true">{LETTERS[i]}</span>
-              <span className="sess-option-text"><Markdown text={o.label} />{o.description && <small>{o.description}</small>}</span>
+              <span className="sess-option-text"><Markdown text={fix(o.label)} />{o.description && <small>{o.description}</small>}</span>
             </button>
           ))}
           {askOptions && (
@@ -103,11 +115,11 @@ export function AnsweredCard({ part }) {
         {TITLES[a.tool] || 'Your answer'}
         {verdict && <span className={`chip ${verdict}`}>{a.dontKnow ? 'Not known' : a.correct ? 'Correct' : 'Not quite'}</span>}
       </p>
-      <Markdown text={a.questionText} className="sess-qtext" />
+      <Markdown text={fix(a.questionText)} className="sess-qtext" />
       <p className="sess-mine"><span className="row-sub">You said</span><span className="sess-pre">{mine}</span></p>
       {a.kind === 'quiz' && a.explanation && (predict
-        ? <details className="sess-why"><summary>Why</summary><Markdown text={a.explanation} /></details>
-        : <Markdown text={a.explanation} className="sess-explain" />)}
+        ? <details className="sess-why"><summary>Why</summary><Markdown text={fix(a.explanation)} /></details>
+        : <Markdown text={fix(a.explanation)} className="sess-explain" />)}
     </section>
   );
 }
@@ -120,8 +132,8 @@ export function ProblemCard({ part }) {
   return (
     <section className="sess-card sess-problem" aria-label="Problem">
       <p className="sess-eyebrow">Problem</p>
-      <Markdown text={statement} />
-      {reference.trim() && <details className="sess-why"><summary>Reference</summary><Markdown text={reference} /></details>}
+      <Markdown text={fix(statement)} />
+      {reference.trim() && <details className="sess-why"><summary>Reference</summary><Markdown text={fix(reference)} /></details>}
     </section>
   );
 }
@@ -137,8 +149,8 @@ export function ConcludeCard({ part }) {
   return (
     <section className="sess-card sess-conclude" aria-label="Result">
       <p className="sess-eyebrow">Result {label && <span className={`chip ${tone}`}>{label}</span>}</p>
-      {verdict && <Markdown text={verdict} />}
-      {reveal && <details className="sess-why" open><summary>Model solution</summary><Markdown text={reveal} /></details>}
+      {verdict && <Markdown text={fix(verdict)} />}
+      {reveal && <details className="sess-why" open><summary>Model solution</summary><Markdown text={fix(reveal)} /></details>}
     </section>
   );
 }

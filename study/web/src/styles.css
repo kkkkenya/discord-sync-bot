@@ -1452,3 +1452,6 @@ body.in-session .focusbar, body.in-session .donebar { display: none; }
 .st-share-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
 .st-share-acts .btn { min-height: 38px; }
 .st-share-x { position: absolute; top: var(--s1); right: var(--s1); }
+
+/* fixplan-j §15: a question figure */
+.sess-qfig { display: block; max-width: min(100%, 420px); height: auto; margin: var(--s2) 0; border-radius: var(--radius); background: #fff; }

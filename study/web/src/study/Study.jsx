@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { href } from '../route.js';
 import { Icon } from '../icons.jsx';
 import { photoData } from '../media.js';
@@ -206,6 +206,7 @@ export default function Study({ s, unit, id, go }) {
   const holder = useRef(null);
   const root = useRef(null);
   const input = useRef(null);
+  const inputId = `new-input-${useId().replace(/:/g, '')}`; // the app keeps a hidden copy of a page: ids must stay unique
   const photoIn = useRef(null);
   const fileIn = useRef(null);
   const searchRef = useRef(null);
@@ -407,9 +408,9 @@ export default function Study({ s, unit, id, go }) {
                   {err && <p className="sess-error" role="alert"><span>{err}</span></p>}
                   <form className="st-composer" onSubmit={(e) => { e.preventDefault(); submit(); }}>
                     <button type="button" ref={plusRef} className="navbtn st-plus" aria-label="Add photos or files" aria-haspopup="dialog" onClick={() => setMenu(true)}><Icon name="plus" /></button>
-                    <label className="visually-hidden" htmlFor="new-input">What do you want to learn?</label>
+                    <label className="visually-hidden" htmlFor={inputId}>What do you want to learn?</label>
                     <textarea
-                      id="new-input" ref={input} rows={1} value={draft} placeholder="What do you want to learn?"
+                      id={inputId} data-new-input ref={input} rows={1} value={draft} placeholder="What do you want to learn?"
                       onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
                       onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && fine()) { e.preventDefault(); submit(); } }}
                     />

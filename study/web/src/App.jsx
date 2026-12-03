@@ -25,6 +25,7 @@ import Teach from './Teach.jsx';
 import Today from './Today.jsx';
 import Units from './Units.jsx';
 import UnitNotes from './UnitNotes.jsx';
+import AddToHub from './AddToHub.jsx';
 import HubFiles from './HubFiles.jsx';
 import UnitPapers from './UnitPapers.jsx';
 import UnitSchemes from './UnitSchemes.jsx';
@@ -258,6 +259,13 @@ export default function App({ user }) {
       );
     } else if (page === 'study' || page === 'session') {
       content = <Study {...props} id={page === 'session' ? r.rest[0] : ''} go={goTo} />;
+    } else if (page === 'add-to-hub') {
+      content = (
+        <>
+          <header className="page-head"><h1>Add to the Hub</h1><p>Share your notes or papers with the students in a unit.</p></header>
+          <AddToHub unit={pu} notify={notify} units={s.data.units} />
+        </>
+      );
     } else if (page === 'intake') {
       content = <IntakePage s={s} refresh={refresh} />;
     } else if (page === 'plan') {

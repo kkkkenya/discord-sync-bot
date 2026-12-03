@@ -28,6 +28,7 @@ export const UNITS = {
   W1: ['study/web/src/study/**', 'study/web/src/session/**', 'study/web/src/App.jsx', 'study/web/src/Nav.jsx', 'study/web/src/nav-items.js', 'study/web/src/StartStudying.jsx', 'study/web/src/StudyPlan.jsx', 'study/web/src/PlanPages.jsx', 'study/web/src/icons.jsx', 'study/web/src/styles.css', 'study/tools/tutor-e2e.js', 'study/package.json', 'study/package-lock.json'],
   W2: ['study/server/tutor-routes.js', 'study/server/weak-spots.js', 'study/server/ai-relay.js', 'study/server/ai.js', 'study/server/index.js', 'study/server/defs.js', 'study/tutor/web/**', 'study/AGENTS.md'],
   D1: ['study/web/src/**', 'study/tools/tutor-e2e.js', 'study/shots/**'],
+  F1: ['study/web/src/hub/**', 'study/web/src/study/**', 'study/web/src/AddToHub.jsx', 'study/web/src/App.jsx', 'study/web/src/nav-items.js', 'study/web/src/UnitNotes.jsx', 'study/web/src/styles.css', 'study/web/src/icons.jsx', 'study/tools/tutor-e2e.js', 'study/shots/**'],
 };
 const ORCHESTRATOR_ONLY = ['study/test/units/**', 'study/test/fixtures/tutor/**', 'study/tools/scope-check.js', 'lh:tests/web-port-*.test.ts', 'lh:tests/web-port-*.test.tsx'];
 // never compared: build output, logs, local data, the baseline itself

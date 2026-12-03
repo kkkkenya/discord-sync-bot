@@ -10,6 +10,9 @@ import { kindOf, readFile } from './add-files.js';
 import { pickHint } from './hints.js';
 import { sortList, MAX_HUB_PICK } from './files.js';
 import HubPicker from './HubPicker.jsx';
+import SharePrompt from './SharePrompt.jsx';
+import { shouldPrompt, snoozeUntil } from './share-prompt.js';
+import { api } from '../api.js';
 
 // #/study and #/session/<id>: one chat-first screen inside the normal shell (rail or bottom bar, wallpaper, glass).
 // Wide screens: the rail, a glass panel of sessions, and the conversation column with the study dock. Phones: the
@@ -26,6 +29,8 @@ const FILTERS = [['all', 'All'], ['teach', 'Teaching'], ['practice', 'Practice']
 const fine = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
+let shownThisSession = false; // the share prompt shows at most once until the page is reloaded
+const SNOOZE_KEY = 'crux-share-snooze';
 const recall = (k, d) => { try { return localStorage.getItem(k) || d; } catch { return d; } };
 
 function useMedia(query) {
@@ -222,6 +227,7 @@ export default function Study({ s, unit, id, go }) {
   const [hub, setHub] = useState(false);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [share, setShare] = useState(null); // credits { count, goal, premium } while the share prompt is up
 
   // the app keeps pages it has left (hidden); a hidden copy draws nothing
   useLayoutEffect(() => {
@@ -269,11 +275,24 @@ export default function Study({ s, unit, id, go }) {
       const key = `${f.name}-${f.size}-${++count.current}`;
       setItems((cur) => [...cur, { key, name: f.name, kind: kindOf(f), state: 'reading' }]);
       readFile(f, tutorCall, { photoData }).then(
-        (r) => setItems((cur) => cur.map((i) => (i.key === key ? { ...i, state: 'ready', text: r.text } : i))),
+        (r) => { setItems((cur) => cur.map((i) => (i.key === key ? { ...i, state: 'ready', text: r.text } : i))); offerShare(); },
         (e) => { setItems((cur) => cur.filter((i) => i.key !== key)); setErr(`${f.name}: ${e.message}`); },
       );
     }
   };
+  // right after the student adds their own file: ask the server how many they have shared, then maybe invite them
+  const offerShare = () => {
+    if (shownThisSession) return;
+    api('GET', 'uploads').then((r) => {
+      const credits = r?.credits;
+      if (!credits || shownThisSession) return;
+      if (shouldPrompt({ addedOwnFile: true, premium: credits.premium, snoozedUntil: Number(recall(SNOOZE_KEY, 0)), shownThisSession, now: Date.now() })) {
+        shownThisSession = true;
+        setShare(credits);
+      }
+    }).catch(() => {});
+  };
+  const snooze = () => { remember(SNOOZE_KEY, String(snoozeUntil(Date.now()))); setShare(null); };
   const take = (e) => { addFiles(e.target.files); e.target.value = ''; };
   const closeHub = () => { setHub(false); setTimeout(() => plusRef.current?.focus(), 0); }; // the + menu that opened it is gone, so focus goes back to its button
   const addHub = (picked) => {
@@ -382,6 +401,7 @@ export default function Study({ s, unit, id, go }) {
                     <Hint />
                   </div>
                 </div>
+                {share && <SharePrompt credits={share} onLater={snooze} onClose={() => setShare(null)} />}
                 <footer className="st-dock glass">
                   {items.length > 0 && <ul className="st-chips" aria-label="Added files">{items.map((i) => <Chip key={i.key} item={i} onRemove={() => setItems((cur) => cur.filter((x) => x.key !== i.key))} />)}</ul>}
                   {err && <p className="sess-error" role="alert"><span>{err}</span></p>}

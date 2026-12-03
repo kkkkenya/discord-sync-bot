@@ -65,7 +65,7 @@ export default function UnitNotes(props) {
         {lib?.note && <p className="row-sub">{lib.note}</p>}
       </div>
       <a className="btn plain explore" href="#/files/explore">Explore files from other units</a>
-      <AddToHub unit={unit} notify={props.notify} />
+      <AddToHub unit={unit} notify={props.notify} units={props.s.data.units} />
       {files.length > 0 && (
         <div className="list">
           {files.map((f) => {

@@ -312,6 +312,29 @@ try {
     await usable('adding a file');
     await ctx.close();
   }
+  // 8b. the share prompt: adding your own file shows it above the dock; "Ask me later" hides it and it stays away
+  for (const [w, h] of [[375, 812], [1280, 800]]) {
+    const { page, ctx } = await open(w, h);
+    await page.route('**/api/uploads**', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ files: [], credits: { count: 3, goal: 10, until: '2026-12-18', premium: false, earned: false } }) }));
+    await page.goto(`${base}/#/study`, { waitUntil: 'domcontentloaded' });
+    await page.locator('#new-input').waitFor({ timeout: 20000 });
+    ok(await page.locator('.st-share').count() === 0, `${w}px no share prompt before a file is added`);
+    await page.locator('input[aria-label="Upload files"]').setInputFiles({ name: 'my-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Shear force is the sum of vertical forces on one side of a cut.') });
+    await page.locator('.st-share').waitFor({ timeout: 10000 });
+    const said = (await page.locator('.st-share').innerText()).replace(/\s+/g, ' ');
+    ok(/10 files/.test(said) && /shared 3/.test(said), `${w}px the prompt names the goal and the count`);
+    ok(await page.locator('.st-share').getByRole('link', { name: 'Add to the Hub' }).getAttribute('href') === '#/add-to-hub', `${w}px "Add to the Hub" goes to #/add-to-hub`);
+    ok(await page.locator('.st-share').getByRole('button', { name: 'Close' }).count() === 1, `${w}px the prompt has a Close button`);
+    await page.locator('#new-input').fill('still typing');
+    ok(await page.locator('#new-input').inputValue() === 'still typing', `${w}px the prompt does not block the page`);
+    await page.locator('.st-share').getByRole('button', { name: 'Ask me later' }).click();
+    ok(await page.locator('.st-share').count() === 0, `${w}px "Ask me later" hides the prompt`);
+    ok(await page.evaluate(() => Number(localStorage.getItem('crux-share-snooze')) > Date.now() + 2.9 * 864e5), `${w}px it is snoozed for 3 days`);
+    await page.locator('input[aria-label="Upload files"]').setInputFiles({ name: 'more-notes.txt', mimeType: 'text/plain', buffer: Buffer.from('Bending moment is force times distance.') });
+    await page.waitForTimeout(800);
+    ok(await page.locator('.st-share').count() === 0, `${w}px a snoozed prompt stays away`);
+    await ctx.close();
+  }
   // 8. shots and axe
   if (SCENES && SHOTS) {
     for (const scheme of ['light', 'dark']) {

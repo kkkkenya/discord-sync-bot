@@ -24,7 +24,7 @@ export const MORE = [
       { id: 'files', label: 'Files', desc: 'Notes and past papers from the Study Hub', to: '#/files', icon: 'files' },
       { id: 'notes', label: 'Notes', desc: 'Pinned clips and notes for this unit', action: 'notes', icon: 'notes' },
       { id: 'import', label: 'Import notes', desc: 'Bring in notes from Obsidian or Notion', to: '#/settings', icon: 'import' },
-      { id: 'addhub', label: 'Add to the Hub', desc: 'Share your own notes or papers with your unit', to: '#/unit/{unit}/notes', icon: 'plus' },
+      { id: 'addhub', label: 'Add to the Hub', desc: 'Share your own notes or papers with your unit', to: '#/add-to-hub', icon: 'plus' },
     ],
   },
   {
@@ -44,4 +44,4 @@ export const MORE = [
 ];
 
 // the page names (route.js) that sit under More, so More shows as the current place on them
-export const MORE_PAGES = ['practise', 'deeper', 'focus', 'room', 'files', 'insights'];
+export const MORE_PAGES = ['add-to-hub', 'practise', 'deeper', 'focus', 'room', 'files', 'insights'];

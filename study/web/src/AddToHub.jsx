@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { Icon } from './icons.jsx';
+import Sheet from './Sheet.jsx';
+import { matchUnits } from './hub/units.js';
 
 // "Add files for the hub" on a unit's Notes tab: drag in or pick past papers, notes, slides or photos of a paper.
 // Each goes straight to the hub's file storage (hub-uploads.js); the hub PC turns photos and slides into PDFs and
@@ -30,7 +32,52 @@ async function sendOne(file, unit, batch, scheme, onProgress) {
   await api('POST', 'uploads/done', { id });
 }
 
-export default function AddToHub({ unit, notify }) {
+let catalog = null; // the whole unit list, fetched once
+const loadCatalog = () => (catalog ||= api('GET', 'catalog').then((c) => c.all || []).catch((e) => { catalog = null; throw e; }));
+
+// the unit this upload goes to, as a chip with a button that opens the list of every unit
+function UnitPicker({ unit, mine, onPick, onClose }) {
+  const [all, setAll] = useState(null);
+  const [bad, setBad] = useState('');
+  const [q, setQ] = useState('');
+  useEffect(() => { loadCatalog().then(setAll).catch((e) => setBad(e.message || "Couldn't load the units.")); }, []);
+  const rows = all ? matchUnits(all, mine, q) : [];
+  const own = rows.filter((u) => u.mine);
+  const rest = rows.filter((u) => !u.mine);
+  const row = (u) => (
+    <li key={u.code}>
+      <button type="button" className="more-row" aria-pressed={u.code === unit} onClick={() => onPick(u)}>
+        <span className="row-main"><span className="more-name num">{u.code}</span><span className="row-sub">{u.title}</span></span>
+        {u.code === unit && <Icon name="check" />}
+      </button>
+    </li>
+  );
+  return (
+    <Sheet title="Choose a unit" size="tall" focus="input" onClose={onClose}>
+      <label className="field"><span className="visually-hidden">Search units</span>
+        <input type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by code or name" />
+      </label>
+      {bad && <p className="notice bad" role="alert">{bad}</p>}
+      {!all && !bad && <div className="skeleton" style={{ height: 56 }} role="status" aria-label="Loading units" />}
+      {all && !rows.length && <p className="row-sub">No unit matches.</p>}
+      {own.length > 0 && <><h3 className="list-title">Your units</h3><ul className="st-choices">{own.map(row)}</ul></>}
+      {rest.length > 0 && <><h3 className="list-title">All units</h3><ul className="st-choices">{rest.map(row)}</ul></>}
+    </Sheet>
+  );
+}
+
+export default function AddToHub({ unit: first, notify, units = [] }) {
+  const [unit, setUnit] = useState(first); // the unit prop is the default; the picker changes it for this upload
+  const [picking, setPicking] = useState(false);
+  const [title, setTitle] = useState('');
+  useEffect(() => { setUnit(first); }, [first]);
+  useEffect(() => {
+    const known = units.find((u) => u.code === unit)?.title;
+    if (known) { setTitle(known); return; }
+    setTitle('');
+    loadCatalog().then((all) => setTitle(all.find((u) => u.code === unit)?.title || '')).catch(() => {});
+  }, [unit, units]);
+
   const [sending, setSending] = useState([]); // [{ name, size, done (0-1), error }]
   const [mine, setMine] = useState([]);
   const [credits, setCredits] = useState(null); // { count, goal, until, premium, earned }
@@ -72,6 +119,11 @@ export default function AddToHub({ unit, notify }) {
   return (
     <div className="card stack-s">
       <div className="card-head"><span className="row-main"><h2>Add files for the hub</h2><span className="row-sub">Past papers, marking schemes, notes, slides or photos of a paper the hub doesn't have yet</span></span></div>
+      <div className="unit-pick">
+        <span className="chip unit-chip"><span className="num">{unit}</span>{title ? ` · ${title}` : ''}</span>
+        <button type="button" className="btn" aria-haspopup="dialog" onClick={() => setPicking(true)}>Change unit</button>
+      </div>
+      {picking && <UnitPicker unit={unit} mine={units.map((u) => u.code)} onPick={(u) => { setUnit(u.code); setTitle(u.title); setPicking(false); setPaper(''); }} onClose={() => setPicking(false)} />}
       {credits && (
         <div className="credits">
           <span className="credits-n num"><b>{credits.count}</b> / {credits.goal}</span>

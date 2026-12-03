@@ -1440,3 +1440,15 @@ body.in-session .focusbar, body.in-session .donebar { display: none; }
 
 /* desktop: the sessions panel already says "No sessions yet" */
 @media (min-width: 1000px) { .st-first { display: none; } }
+
+/* Add to the Hub: the unit as a chip with a Change unit button */
+.unit-pick { display: flex; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.unit-chip { min-height: 36px; padding: 0 var(--s3); border-radius: var(--radius); background-color: var(--pill); color: var(--text); font-size: var(--t-s); white-space: normal; }
+.unit-pick .btn { min-height: 36px; }
+
+/* the share prompt: a small glass card just above the study dock, never a modal */
+.st-share { position: relative; flex: none; width: min(720px, calc(100% - 2 * var(--nav-gap))); margin: 0 auto var(--s2); display: grid; gap: var(--s3); padding: var(--s3) var(--s6) var(--s3) var(--s4); border-radius: var(--radius-l); }
+.st-share-text { margin: 0; font-size: var(--t-s); }
+.st-share-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.st-share-acts .btn { min-height: 38px; }
+.st-share-x { position: absolute; top: var(--s1); right: var(--s1); }

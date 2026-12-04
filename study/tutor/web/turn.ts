@@ -50,7 +50,14 @@ export function sourcesSegment(sources: readonly TurnSource[] | undefined): stri
 	return [
 		"## Session source material",
 		"",
-		"This session was started from the material below. It is the curriculum: probe and teach from it, in its own order, and say so plainly when a question reaches beyond it. You cannot open files; everything you may use is here.",
+		"This session was started from the material below (the learner's own files and Hub files). It is the curriculum. You cannot open files; everything you may use is here.",
+		"",
+		"- **Read all of it before anything else**, then probe and plan. Its topics, structure and depth define what this lesson covers.",
+		"- The learner's goal is a lens, not the syllabus: use it to judge emphasis and depth, never to bring in material they did not add.",
+		"- **Probe their understanding of the material's topics**: strands come from the material, and the map locates their edge within them.",
+		"- **Plan and teach through the material** in its own order when it has one, at the pace and depth probing showed.",
+		"- **Reference the material directly.** Whenever a step, formula, definition or worked example comes from it, say where: the document's name (the ### heading below) and its page ([p. N] markers, where present), section or heading, for example \"EMM 302 notes, p. 14, Shear force\". Quote a short line when the exact wording matters, so the learner can find the place in their own copy.",
+		"- Stay honest to the text: teach what it says, and say so plainly when a question reaches beyond it.",
 		"",
 		...parts,
 	].join("\n");

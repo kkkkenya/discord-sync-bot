@@ -34,19 +34,33 @@ async function relayEngineFor({ user }) {
 
 // A Hub file's text for a session. Text is extracted when a unit is prepared; a file nobody has prepared yet is read
 // here, now (ingestFile: download from Discord, extract, Gemini OCR for scans), and saved for every student.
+// "[p. N]" before each page, from the page offsets kept when the file was read, so the tutor can cite pages
+export function withPages(text, starts) {
+  if (!Array.isArray(starts) || starts.length < 2) return text;
+  let out = text;
+  for (let i = starts.length - 1; i >= 0; i--) {
+    const at = Number(starts[i]);
+    if (!Number.isFinite(at) || at < 0 || at > out.length) continue;
+    out = `${out.slice(0, at)}
+[p. ${i + 1}]
+${out.slice(at)}`;
+  }
+  return out;
+}
+
 const hubText = async (fileId) => {
   const id = Number(fileId);
   if (!Number.isFinite(id)) return { error: 'That Hub file was not found.' };
-  const [row] = await db.select('crux_file_text', `file_id=eq.${enc(id)}&select=name,text,status`).catch(() => []);
-  if (row?.text) return { name: row.name || 'Hub file', text: row.text };
-  if (library.files[id]?.text) return { name: library.files[id].name, text: library.files[id].text };
+  const [row] = await db.select('crux_file_text', `file_id=eq.${enc(id)}&select=name,text,status,page_starts`).catch(() => []);
+  if (row?.text) return { name: row.name || 'Hub file', text: withPages(row.text, row.page_starts) };
+  if (library.files[id]?.text) return { name: library.files[id].name, text: withPages(library.files[id].text, library.files[id].pageStarts) };
   const [f] = await db.select('files', `id=eq.${enc(id)}&select=id,name,kind,size,channel_id,message_id,unit_code`).catch(() => []);
   if (!f) return { error: 'That Hub file was not found.' };
   const read = () => ingestFile({ ...f, paper: /\b(cat|exam|paper|test|quiz)\b/i.test(f.name) }, f.unit_code).catch((e) => ({ error: e.message }));
   let out = await read();
   if (!library.files[id]?.text && /fetch failed|ECONNRESET|ETIMEDOUT|socket/i.test(String(out?.error))) out = await read(); // one retry on a network blip
   const text = library.files[id]?.text || '';
-  if (text) return { name: f.name, text };
+  if (text) return { name: f.name, text: withPages(text, library.files[id]?.pageStarts) };
   console.error('tutor hub read:', id, out?.error);
   return { error: /tomorrow|queued/.test(String(out?.error)) ? `${f.name} is a scan Crux reads overnight. Add it again tomorrow, or add a photo of the pages.` : `Crux couldn't read the text in ${f.name}. Add a photo or a PDF of it instead.` };
 };

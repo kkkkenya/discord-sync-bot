@@ -1,7 +1,7 @@
 {
-  "commit": "35d7263433aebc926a6bbc53b9929d517f832bed",
+  "commit": "f8b2fd55d5fcd61674b460a07363abc25e140a94",
   "dirty": false,
-  "syncedAt": "2026-12-03T14:50:48.886Z",
+  "syncedAt": "2026-12-04T23:55:12.493Z",
   "files": {
     "lib/code/cases.ts": "09013d28387fc6329f8d75cc557369c94564bd4a",
     "lib/mechanics/beam.ts": "000fe7fdc484e6fe90b4c2283dd7b48fea79d91a",
@@ -45,7 +45,7 @@
     "src/agent/prompts/teacher/40-jobs.md": "6aebcf4c97502178dc21041b2a3a679f3e4d17da",
     "src/agent/prompts/teacher/50-demos.md": "6f5ef8154c922c9b2943597259cd6ea8671a4b53",
     "src/agent/prompts/teacher/55-images.md": "8fc2934d4d651a4a02b365846b15494500425cd3",
-    "src/agent/source-documents.ts": "01777f5cd5e7b904260d4eb29cff0a7999155ee2",
+    "src/agent/source-documents.ts": "3474c4b12f80c6445ff07bf84ec71efecc9e5af4",
     "src/agent/system-prompt.md": "f5461cac04f3c86a2c1078b411ac04c15fa186f2",
     "src/agent/teacher-agent.ts": "acbb6fc8117b659ab8e6a3bfde0a99d146ed788d",
     "src/agent/tool-execute.ts": "cb56bfe97ffef7dac7f4739299949b7d4d20b3a0",

@@ -151,6 +151,12 @@ async function checkAnthropic(key) {
   return r.ok ? { ok: true, msg: green('✓ Anthropic key works.') } : { ok: false, msg: red(`✗ Anthropic didn't accept that key (${r.status}).`) };
 }
 
+// Free-tier Gemini key for sort-suggest.js (one cheap call: reads the model's details, no generation).
+async function checkGemini(key) {
+  const r = await call('https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite', { headers: { 'x-goog-api-key': key } });
+  return r.ok ? { ok: true, msg: green('✓ Gemini key works.') } : { ok: false, msg: red(`✗ Gemini didn't accept that key (${r.status}). Make one free at aistudio.google.com/apikey.`) };
+}
+
 function checkFolders(value) {
   const dirs = value.split(';').map((d) => d.trim()).filter(Boolean);
   if (!dirs.length) return dim('No folders: the uploader stays off until you add one.');
@@ -188,6 +194,8 @@ function save(env) {
     `SUPABASE_URL=${env.SUPABASE_URL || ''}`,
     `SUPABASE_SERVICE_KEY=${env.SUPABASE_SERVICE_KEY || ''}`,
     `ANTHROPIC_API_KEY=${env.ANTHROPIC_API_KEY || ''}`,
+    '# Free Gemini key (aistudio.google.com/apikey), used by sort-suggest.js to guess units for #to-sort files. Optional.',
+    `GEMINI_API_KEY=${env.GEMINI_API_KEY || ''}`,
     '',
     "# The bot's folder in Drive: Drop (files in), Sources (shortcuts to shared folders), Done, Problems.",
     `DUMPER_DIR=${env.DUMPER_DIR || DUMPER_DEFAULT}`,
@@ -225,6 +233,9 @@ if (FEATURES.dailyProblems) {
   console.log(dim('\n3. Anthropic: console.anthropic.com → API keys.'));
   env.ANTHROPIC_API_KEY = await askChecked('Anthropic API key', { secret: true, current: env.ANTHROPIC_API_KEY }, checkAnthropic);
 }
+
+console.log(dim('\nOptional: a free Gemini key lets `npm run sort-suggest` guess units for files in #to-sort. aistudio.google.com/apikey, Create API key. Enter skips.'));
+env.GEMINI_API_KEY = await askChecked('Gemini API key (free tier, optional)', { secret: true, current: env.GEMINI_API_KEY }, checkGemini);
 
 console.log(dim('\nFiles go in Hub Dumper\\Drop, shared folders as shortcuts in Hub Dumper\\Sources.'));
 env.DUMPER_DIR = await ask('Hub Dumper folder', { current: env.DUMPER_DIR || DUMPER_DEFAULT });

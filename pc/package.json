@@ -13,6 +13,7 @@
     "preview": "node src/preview.js",
     "dry-run": "node src/index.js --dry-run",
     "shrink": "node shrink.js",
+    "sort-suggest": "node sort-suggest.js",
     "units": "node make-units.js",
     "test": "node --test \"test/*.test.js\""
   },

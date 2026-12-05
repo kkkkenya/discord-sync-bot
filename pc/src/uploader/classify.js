@@ -21,11 +21,11 @@ const DEPTS = [
   ['eee', new RegExp(`electrical|electronic|${alone('eee')}|${alone('ebm')}|biomedical`, 'i')],
   ['egp', new RegExp(`${alone('egp')}|${alone('epl')}|petroleum|energy|geospatial`, 'i')],
 ];
-const YEAR = /(?:^|[^\d])([1-5])(?:st|nd|rd|th)?[\s_-]*(?:year|yr)|(?:year|yr|\by)[\s_-]*([1-5])(?!\d)/i;
-const SEM = /([12])(?:st|nd)?[\s_-]*sem|sem(?:ester)?[\s_-]*([12])(?!\d)|\bs([12])\b/i; // "1st sem", "Semester 2", "Y3 S2"
-const YEAR_SEM = /^\s*([1-5])\.([12])\s*$/; // a folder named "2.2" or "3.1"
+export const YEAR = /(?:^|[^\d])([1-5])(?:st|nd|rd|th)?[\s_-]*(?:year|yr)|(?:year|yr|\by)[\s_-]*([1-5])(?!\d)/i;
+export const SEM = /([12])(?:st|nd)?[\s_-]*sem|sem(?:ester)?[\s_-]*([12])(?!\d)|\bs([12])\b/i; // "1st sem", "Semester 2", "Y3 S2"
+export const YEAR_SEM = /^\s*([1-5])\.([12])\s*$/; // a folder named "2.2" or "3.1"
 
-const KINDS = [
+export const KINDS = [
   ['paper', /past[\s_-]*papers?|\bexams?\b|examination|\bcats?\b|\bcat[\s_-]*\d|\bsupp|special[\s_-]*exam|marking[\s_-]*scheme|question[\s_-]*paper/i],
   ['slides', /slides?|presentation|\.pptx?$/i],
   ['notes', /notes?|lecture|handout|chapter|module|tutorial|summary|revision/i],
@@ -60,7 +60,7 @@ export function kindOf(text, name = '') {
 
 // The title, file name and folders count three times as much as page text: a physics book's first pages talk
 // about vectors and calculus, but its title says physics.
-function bestShelf(title, pageText) {
+export function bestShelf(title, pageText) {
   const t = title.toLowerCase();
   const p = pageText.toLowerCase();
   let best = null;

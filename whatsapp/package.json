@@ -1,0 +1,22 @@
+{
+  "name": "esh-whatsapp",
+  "private": true,
+  "type": "module",
+  "description": "Engineering Study Hub: copies files from the WhatsApp groups you pick into Hub Dumper/Drop, where the drive dumper sorts and posts them.",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "start": "node src/index.js",
+    "groups": "node src/index.js --groups",
+    "dry-run": "node src/index.js --dry-run",
+    "test": "node --test \"test/*.test.js\"",
+    "send": "node src/send.js"
+  },
+  "dependencies": {
+    "baileys": "^7.0.0-rc14",
+    "pino": "^10.4.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0"
+  }
+}

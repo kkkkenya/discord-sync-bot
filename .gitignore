@@ -33,3 +33,19 @@ study/android/*
 whatsapp/data/
 fixplan-j.md
 study/tools/scope-baseline.json
+
+# Local only, never public (owner, 2026-12-05): plans and notes, other people's photos and videos, tool settings
+BUILD.md
+crux-desktop-plan.md
+crux-size-memory-plan.md
+crux-tutor-session-analysis.md
+fixplan-i.md
+whatsapp-marketing.md
+units/
+New folder/
+ops/old-startup/
+.claude/
+study/.claude/
+study/.dsh/
+study/.specify/
+crux-logo-animation/.hyperframes/

@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=1920, height=1080" />
+    <title>Crux logo: the constellation spins, comes apart and becomes the word</title>
+    <script src="https://cdn.jsdelivr.net/npm/gsap@3.14.2/dist/gsap.min.js"></script>
+    <style>
+      @font-face {
+        font-family: "Fraunces";
+        src: url("fonts/fraunces-latin-wght-normal.woff2") format("woff2");
+        font-weight: 100 900;
+        font-style: normal;
+      }
+      body { margin: 0; background: #120e0c; }
+      #root { position: relative; width: 100%; height: 100%; overflow: hidden; background: #120e0c; }
+      .clip { position: absolute; inset: 0; }
+      #stage { display: block; width: 100%; height: 100%; }
+      /* Loads the font before the canvas asks for it; never seen. */
+      #font-probe { position: absolute; left: 0; top: 0; opacity: 0; font: 600 300px "Fraunces", Georgia, serif; }
+    </style>
+  </head>
+  <body>
+    <div id="root" data-composition-id="crux-logo" data-start="0" data-width="1920" data-height="1080" data-duration="3.2">
+      <section id="scene" class="clip" data-start="0" data-duration="3.2">
+        <canvas id="stage" width="1920" height="1080"></canvas>
+        <div id="font-probe" aria-hidden="true">Crux</div>
+      </section>
+    </div>
+    <script>
+      // Everything on screen is a pure function of the time t (seconds), drawn on one canvas.
+      // No clocks and no randomness: the same t always paints the same frame.
+      document.fonts.load('600 300px "Fraunces"').then(() => document.fonts.ready).then(() => {
+        const W = 1920, H = 1080, CX = W / 2, CY = H / 2;
+        const YELLOW = "#f2c200", INK = "#eeeff1", BG = "#120e0c";
+        const canvas = document.getElementById("stage");
+        const ctx = canvas.getContext("2d");
+        const FONT = '600 300px "Fraunces", Georgia, serif';
+
+        // ── The constellation, centred on the frame (from the logo's own coordinates) ──
+        const S = 0.62; // logo units → pixels
+        const at = (x, y) => ({ x: (x - 515) * S, y: (y - 512) * S });
+        const stars = [
+          { ...at(567, 811), r: 70 * S }, // Acrux, the brightest: it lands last
+          { ...at(251, 512), r: 54 * S },
+          { ...at(494, 212), r: 44 * S },
+          { ...at(802, 399), r: 42 * S },
+          { ...at(668, 575), r: 20 * S },
+        ];
+        const lines = [[stars[2], stars[0]], [stars[1], stars[3]]];
+
+        // ── The word: where it sits, and the points that make up its letters ──
+        ctx.font = FONT;
+        const wordWidth = ctx.measureText("Crux").width;
+        const DOT_GAP = 30, DOT_R = 22;
+        const wordLeft = CX - (wordWidth + DOT_GAP + DOT_R * 2) / 2;
+        const baseline = CY + 100;
+        const off = document.createElement("canvas");
+        off.width = W; off.height = H;
+        const octx = off.getContext("2d");
+        octx.font = FONT; octx.fillStyle = "#fff"; octx.textBaseline = "alphabetic";
+        octx.fillText("Crux", wordLeft, baseline);
+        const pixels = octx.getImageData(0, 0, W, H).data;
+        const STEP = 9;
+        const targets = [];
+        for (let y = STEP / 2; y < H; y += STEP) for (let x = STEP / 2; x < W; x += STEP) {
+          if (pixels[((y | 0) * W + (x | 0)) * 4 + 3] > 128) targets.push({ x, y });
+        }
+        targets.sort((a, b) => a.x - b.x || a.y - b.y); // left to right: the word writes itself
+        const landing = { x: wordLeft + wordWidth + DOT_GAP + DOT_R, y: baseline - DOT_R };
+
+        // A fixed "random-looking" number per index (no Math.random: frames must repeat exactly).
+        const hash = (i) => { const v = Math.sin(i * 127.1 + 311.7) * 43758.5453; return v - Math.floor(v); };
+        const particles = targets.map((target, i) => {
+          const from = stars[1 + (i % 4)]; // the four lesser stars feed the letters
+          return {
+            from, target,
+            delay: (i / targets.length) * 0.42 + hash(i) * 0.1,
+            bend: (hash(i + 7) * 2 - 1) * 260,
+            size: 2.6 + hash(i + 3) * 1.6,
+          };
+        });
+
+        const clamp = (v) => Math.max(0, Math.min(1, v));
+        const span = (t, a, b) => clamp((t - a) / (b - a));
+        const easeOut = (p) => 1 - Math.pow(1 - p, 3);
+        const easeIn = (p) => p * p * p;
+        const easeInOut = (p) => (p < 0.5 ? 4 * p * p * p : 1 - Math.pow(-2 * p + 2, 3) / 2);
+        const backOut = (p) => { const c = 2.2; return 1 + (c + 1) * Math.pow(p - 1, 3) + c * Math.pow(p - 1, 2); };
+        const rotate = (p, angle) => ({ x: p.x * Math.cos(angle) - p.y * Math.sin(angle), y: p.x * Math.sin(angle) + p.y * Math.cos(angle) });
+
+        // Beats (seconds)
+        const T = { starsIn: [0.05, 0.5], linesIn: [0.3, 0.7], spin: [0.6, 1.45], letGo: [1.2, 1.5], burst: 1.4, flight: 0.85, fill: [2.25, 2.7], acrux: [1.75, 2.6] };
+
+        function draw(t) {
+          ctx.globalAlpha = 1;
+          ctx.fillStyle = BG;
+          ctx.fillRect(0, 0, W, H);
+
+          // The constellation turns once, speeding up, and swells a little as it goes.
+          const spin = easeIn(span(t, ...T.spin));
+          const angle = spin * Math.PI * 2;
+          const swell = 1 + 0.12 * spin;
+          const place = (p) => { const q = rotate(p, angle); return { x: CX + q.x * swell, y: CY + q.y * swell }; };
+
+          // The two lines of the cross: drawn in, then they let go and pull back to nothing.
+          const letGo = easeInOut(span(t, ...T.letGo));
+          lines.forEach(([a, b], i) => {
+            const drawn = easeInOut(span(t, T.linesIn[0] + i * 0.08, T.linesIn[1] + i * 0.08));
+            if (drawn <= 0 || letGo >= 1) return;
+            const A = place(a), B = place(b);
+            const mid = { x: (A.x + B.x) / 2, y: (A.y + B.y) / 2 };
+            const tail = { x: A.x + (B.x - A.x) * drawn, y: A.y + (B.y - A.y) * drawn };
+            const from = { x: A.x + (mid.x - A.x) * letGo, y: A.y + (mid.y - A.y) * letGo };
+            const to = { x: tail.x + (mid.x - tail.x) * letGo, y: tail.y + (mid.y - tail.y) * letGo };
+            ctx.globalAlpha = 0.5 * (1 - letGo);
+            ctx.strokeStyle = YELLOW; ctx.lineWidth = 8; ctx.lineCap = "round";
+            ctx.beginPath(); ctx.moveTo(from.x, from.y); ctx.lineTo(to.x, to.y); ctx.stroke();
+          });
+
+          // The stars: out one by one, then the four lesser ones burst into points.
+          const burst = span(t, T.burst, T.burst + 0.3);
+          stars.forEach((star, i) => {
+            const grown = backOut(span(t, T.starsIn[0] + i * 0.07, T.starsIn[1] + i * 0.07));
+            if (grown <= 0) return;
+            const p = place(star);
+            let radius = star.r * grown, x = p.x, y = p.y, alpha = 1;
+            if (i === 0) {
+              // Acrux leaves last and lands as the dot after the word.
+              const go = easeInOut(span(t, ...T.acrux));
+              const lift = Math.sin(Math.PI * go) * -150;
+              x = p.x + (landing.x - p.x) * go;
+              y = p.y + (landing.y - p.y) * go + lift;
+              radius = star.r * grown + (DOT_R - star.r) * go;
+            } else {
+              radius *= 1 - easeIn(burst);
+              alpha = 1 - burst;
+            }
+            if (radius <= 0.2) return;
+            ctx.globalAlpha = alpha; ctx.fillStyle = YELLOW;
+            ctx.beginPath(); ctx.arc(x, y, radius, 0, Math.PI * 2); ctx.fill();
+          });
+
+          // The points fly out along curved paths and settle into the letters.
+          const filled = easeInOut(span(t, ...T.fill));
+          if (t >= T.burst && filled < 1) {
+            ctx.fillStyle = YELLOW;
+            for (const part of particles) {
+              const p = span(t, T.burst + part.delay, T.burst + part.delay + T.flight);
+              if (p <= 0) continue;
+              const e = easeOut(p);
+              const start = place(part.from);
+              const dx = part.target.x - start.x, dy = part.target.y - start.y;
+              const len = Math.hypot(dx, dy) || 1;
+              const arc = Math.sin(Math.PI * e) * part.bend * (1 - e * 0.3);
+              const x = start.x + dx * e + (-dy / len) * arc;
+              const y = start.y + dy * e + (dx / len) * arc;
+              ctx.globalAlpha = Math.min(1, p * 4) * (1 - filled);
+              const size = part.size * (1.9 - 0.9 * e);
+              ctx.beginPath(); ctx.arc(x, y, size, 0, Math.PI * 2); ctx.fill();
+            }
+          }
+
+          // The letters fill in solid over the points.
+          if (filled > 0) {
+            ctx.globalAlpha = filled;
+            ctx.fillStyle = INK; ctx.font = FONT; ctx.textBaseline = "alphabetic";
+            ctx.fillText("Crux", wordLeft, baseline);
+          }
+          ctx.globalAlpha = 1;
+        }
+
+        const clock = { t: 0 };
+        const tl = gsap.timeline({ paused: true, onUpdate: () => draw(clock.t) });
+        tl.to(clock, { t: 3.2, duration: 3.2, ease: "none" }, 0);
+        draw(0);
+        window.__timelines["crux-logo"] = tl;
+      });
+    </script>
+  </body>
+</html>

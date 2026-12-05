@@ -21,6 +21,7 @@ import { exec } from 'node:child_process';
 import QRCode from 'qrcode';
 import qrcode from 'qrcode-terminal';
 import { destDir, fileName, freePath, parsePick, todo, wanted } from './plan.js';
+import { startRep } from './rep-run.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, '..', 'data');
@@ -36,6 +37,7 @@ const flag = (name) => args.includes(name);
 const value = (name) => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined; };
 const DRY = flag('--dry-run');
 const WATCH = flag('--watch');
+const REP = flag('--rep'); // the class-rep watcher (src/rep-run.js); only with --watch
 const PER_RUN = Number(value('--max') || 150); // files per run, so a first run on a busy group doesn't go on for hours
 const PAUSE_MS = 2000; // between downloads
 const QUIET_MS = 45000; // the history sync is finished once nothing new has come in for this long
@@ -163,7 +165,7 @@ async function copyOne(sock, msg, item, group, drop, state) {
   const name = fileName(item, item.kind);
   if (DRY) { console.log(`  would copy ${name}`); return true; }
   // reuploadRequest: for an old file WhatsApp has dropped from its servers, ask the phone to send it again
-  const data = await fetchMedia(sock, msg).catch((e) => { console.error(`  couldn't download ${name}: ${e.message.slice(0, 120)}`); return null; });
+  const data = await Promise.race([fetchMedia(sock, msg), sleep(120000).then(() => { throw new Error('no answer in 2 minutes'); })]).catch((e) => { console.error(`  couldn't download ${name}: ${e.message.slice(0, 120)}`); return null; });
   if (!data?.length) {
     const tries = (typeof state.done[item.id] === 'number' ? state.done[item.id] : 0) + 1;
     state.done[item.id] = tries >= 3 ? 'gone' : tries;
@@ -222,9 +224,20 @@ async function main(sock) {
 
 // New messages: remembered always; while watching, files in your groups are copied straight away.
 let watching = null;
+let rep = null; // the class-rep watcher's message handler, once it runs
+// A download cut off mid-stream (slow wifi) surfaces as an unhandled stream error; while watching, one lost file
+// must not take the reader down. Anything else still ends the process, and the supervisor restarts it.
+if (WATCH) process.on('uncaughtException', (e) => {
+  const text = `${e?.message} ${e?.cause?.code || e?.code || ''}`;
+  if (/terminated|ERR_HTTP2|ECONNRESET|ETIMEDOUT|socket hang up|aborted/i.test(text)) { console.error(`  network error, carrying on: ${text.slice(0, 120)}`); return; }
+  console.error(e);
+  process.exit(1);
+});
+let currentSock = null; // the newest connection: the watcher sends on it
 async function onNew(sock, messages) {
   for (const raw of messages) {
     remember(raw);
+    if (rep) await rep(raw).catch((e) => console.error(`  rep: ${e.message}`));
     const g = watching?.ids.get(raw.key?.remoteJid);
     const msg = g && store[g.id]?.[raw.key.id];
     if (!msg || watching.state.done[raw.key.id] === 'ok') continue;
@@ -253,6 +266,12 @@ async function showQr(qr) {
 }
 async function connect() {
   const { state, saveCreds } = await useMultiFileAuthState(AUTH);
+  if (process.env.SUPERVISED && !state.creds.me) {
+    // under ops/supervise.js nobody is at the screen to scan: say so once and wait, instead of opening QR pages on every restart
+    console.error('WhatsApp is not linked on this PC. Double-click whatsapp\\start.bat and scan the QR; the supervisor picks it up after a restart.');
+    setInterval(() => {}, 3600000);
+    return;
+  }
   const phone = value('--code')?.replace(/\D/g, '');
   // The WhatsApp Web version built into Baileys goes stale and WhatsApp then refuses the connection (428).
   const { version } = await fetchLatestWaWebVersion({}).catch(() => ({}));
@@ -263,6 +282,7 @@ async function connect() {
     markOnlineOnConnect: false, // so your phone keeps getting notifications while this runs
     shouldSyncHistoryMessage: () => true,
   });
+  currentSock = sock;
   sock.ev.on('creds.update', saveCreds);
   sock.ev.on('messaging-history.set', ({ messages }) => messages.forEach(remember));
   sock.ev.on('messages.upsert', ({ messages }) => onNew(sock, messages));
@@ -280,6 +300,9 @@ async function connect() {
     }
     if (connection === 'open') {
       if (qrShown) writeFileSync(QR_PAGE, '<meta charset="utf-8"><body style="font:24px sans-serif;text-align:center;padding:80px">Linked. You can close this tab.</body>');
+      if (WATCH && REP && !DRY && !rep) { // first: the watcher shouldn't wait for the file copying
+        try { rep = await startRep(() => currentSock, { data: DATA, root: join(HERE, '..', '..') }); } catch (e) { console.error(`rep: couldn't start: ${e.message}`); }
+      }
       try { await main(sock); } catch (e) { console.error(e); }
       if (!WATCH || DRY) { saveStore(); sock.end(undefined); process.exit(0); }
     }

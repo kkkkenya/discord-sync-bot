@@ -1,4 +1,6 @@
 [
   { "name": "drive-dumper", "dir": "pc", "args": ["src/index.js"] },
-  { "name": "community", "dir": "community", "args": ["src/index.js"] }
+  { "name": "community", "dir": "community", "args": ["src/index.js"] },
+  { "name": "whatsapp", "dir": "whatsapp", "args": ["src/index.js", "--watch", "--rep"] },
+  { "name": "dashboard", "dir": "ops", "args": ["dashboard/server.js"] }
 ]

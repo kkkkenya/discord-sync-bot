@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Hub dashboard</title>
 <style>
-:root{--bg:#120e0c;--bg2:#1b1512;--card:#211a16;--line:#3a2e27;--text:#f3ece6;--text2:#b9aba0;--accent:#f2c200;--on-accent:#1a1300;--good:#5cc98a;--bad:#ff6b6b;--r:12px;color-scheme:dark}
-@media (prefers-color-scheme: light){:root{--bg:#f6f2ee;--bg2:#ece5de;--card:#fff;--line:#dccfc4;--text:#1d1713;--text2:#6b5d52;--good:#16834a;--bad:#c62828;color-scheme:light}}
+:root{--bg:#120e0c;--bg2:#1b1512;--card:#211a16;--line:#3a2e27;--text:#f3ece6;--text2:#b9aba0;--accent:#f2c200;--on-accent:#1a1300;--chart:#b88f00;--good:#5cc98a;--bad:#ff6b6b;--r:12px;color-scheme:dark}
+@media (prefers-color-scheme: light){:root{--bg:#f6f2ee;--bg2:#ece5de;--card:#fff;--line:#dccfc4;--text:#1d1713;--text2:#6b5d52;--good:#16834a;--bad:#c62828;--chart:#a07800;color-scheme:light}}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
 header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);background:var(--bg2);position:sticky;top:0;z-index:2}
@@ -47,6 +47,21 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
 .checks .n{color:var(--text2);font-size:12px;margin-left:auto}
 .preview{white-space:pre-wrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:12px;font-size:14px;max-height:420px;overflow:auto}
 [hidden]{display:none!important}
+.charts{display:grid;gap:16px;grid-template-columns:1fr;margin-top:16px}
+@media (min-width:860px){.charts{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.charts>*{min-width:0}
+.chart svg{display:block;width:100%;height:auto;overflow:visible}
+.chart .grid-line{stroke:var(--line);stroke-width:1}
+.chart .axis{fill:var(--text2);font-size:11px}
+.chart .col{fill:var(--chart)}
+.chart .hit{fill:transparent;cursor:default}
+.chart .hit:hover+.col,.chart g:hover .col{opacity:.75}
+.chart details{margin-top:8px}.chart summary{cursor:pointer;color:var(--text2);font-size:13px}
+.hb{display:grid;grid-template-columns:minmax(0,38%) minmax(40px,1fr) auto;gap:4px 10px;align-items:center;font-size:13px}
+.hb .track{height:10px}.hb .fill{height:100%;background:var(--chart);border-radius:0 4px 4px 0;min-width:2px}
+.hb .v{color:var(--text2);font-variant-numeric:tabular-nums}
+.multi{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}
+#tip{position:fixed;pointer-events:none;z-index:9;background:var(--bg2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12px;box-shadow:0 4px 14px #0006}
 </style>
 </head>
 <body>
@@ -55,6 +70,10 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
   <h1>Hub dashboard</h1>
   <nav aria-label="Sections">
     <button data-tab="overview" aria-pressed="true">Overview</button>
+    <button data-tab="rep" aria-pressed="false">Class rep</button>
+    <button data-tab="stats" aria-pressed="false">Analytics</button>
+    <button data-tab="crux" aria-pressed="false">Crux</button>
+    <button data-tab="files" aria-pressed="false">Add files</button>
     <button data-tab="announce" aria-pressed="false">Messages</button>
     <button data-tab="payments" aria-pressed="false">Payments</button>
     <button data-tab="discord" aria-pressed="false">Roles and channels</button>
@@ -63,12 +82,60 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
 </header>
 <main>
   <div id="flash"></div>
+  <div id="tip" role="status" hidden></div>
 
   <section data-panel="overview">
     <h2 id="server">Server</h2>
     <p class="muted small" id="serverNote"></p>
     <div class="grid" id="plans"></div>
     <div class="card"><h3 style="margin-top:0">PC bots</h3><div id="botsBox" class="muted">Loading…</div></div>
+  </section>
+
+  <section data-panel="rep" hidden>
+    <h2>Class rep</h2>
+    <p class="muted small">The WhatsApp watcher reads the class groups and posts CATs, deadlines and class changes to the class group by itself.</p>
+    <div class="row" style="margin:14px 0"><div id="repState" class="muted">Loading…</div><button class="btn" id="repPause">Pause</button><button class="btn" id="repRefresh">Refresh</button></div>
+    <div class="two">
+      <div class="card"><h3 style="margin-top:0">Coming up</h3><div id="repUpcoming" class="muted">…</div></div>
+      <div class="card"><h3 style="margin-top:0">Hub links posted</h3><div id="repLinked" class="muted">…</div></div>
+    </div>
+    <h3>What it decided today</h3><pre id="repLog">…</pre>
+  </section>
+
+  <section data-panel="stats" hidden>
+    <h2>Analytics</h2>
+    <p class="muted small" id="statsNote">Crux, the Hub, the WhatsApp reader, the class-rep watcher and the PC bots. Hover a bar for its number.</p>
+    <div class="grid" id="statsCards"></div>
+    <div class="charts" id="statsCharts"><p class="muted">Loading…</p></div>
+  </section>
+
+  <section data-panel="crux" hidden>
+    <h2>Crux</h2>
+    <p class="muted small" id="cruxNote"></p>
+    <div class="grid" id="cruxCards"></div>
+    <div class="two">
+      <div class="card"><h3 style="margin-top:0">Units studied (30 days)</h3><div id="cruxUnits" class="muted">Loading…</div></div>
+      <div class="card"><h3 style="margin-top:0">Files sessions were built on</h3><div id="cruxFiles" class="muted">…</div></div>
+    </div>
+    <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Last 14 days</h3><div id="cruxDays" class="muted">…</div></div>
+  </section>
+
+  <section data-panel="files" hidden>
+    <h2>Add files to the Hub</h2>
+    <p class="muted small">Files go into the Drive Drop folder. The drive dumper sorts them by unit, skips anything already on the Hub, and posts them within a few minutes.</p>
+    <div class="card">
+      <div class="row">
+        <label>Unit <input id="upUnit" list="unitOptions" placeholder="e.g. EMM 305 (optional)" style="width:240px"></label>
+        <datalist id="unitOptions"></datalist>
+        <label class="btn" for="upFiles">Choose files</label>
+        <input id="upFiles" type="file" multiple hidden accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.jpg,.jpeg,.png">
+        <button class="btn primary" id="upSend" disabled>Add to the Hub</button>
+      </div>
+      <div id="upZone" style="margin-top:12px;border:2px dashed var(--line);border-radius:var(--r);padding:22px;text-align:center" class="muted">Or drop files here. PDFs, Word, PowerPoint, Excel, text and photos, up to 100 MB each.</div>
+      <div id="upList" style="margin-top:10px"></div>
+    </div>
+    <div class="card" style="margin-top:16px" id="queuedCard" hidden><h3 style="margin-top:0">Saved here, waiting for Google Drive</h3><div id="queuedBox"></div></div>
+    <div class="card" style="margin-top:16px"><h3 style="margin-top:0">Waiting in Drop</h3><div id="dropBox" class="muted">Loading…</div></div>
   </section>
 
   <section data-panel="announce" hidden>
@@ -131,7 +198,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
     <div class="row" style="margin:14px 0">
       <button class="btn" id="regBtn">Register slash commands</button>
       <button class="btn danger" id="restartBtn">Restart PC bots</button>
-      <label>Logs <select id="logBot"><option value="pc">Drive dumper</option><option value="community">Hub buddy</option></select></label>
+      <label>Logs <select id="logBot"><option value="pc">Drive dumper</option><option value="community">Hub buddy</option><option value="whatsapp">WhatsApp + class rep</option></select></label>
       <button class="btn" id="logRefresh">Refresh logs</button>
     </div>
     <div id="botOut"></div>
@@ -174,7 +241,7 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
       $('serverNote').textContent = `${o.members} members${o.online != null ? `, ${o.online} online` : ''} · boost level ${o.boost}${o.boost < 2 ? ' (role icons need level 2)' : ''}`;
       $('plans').innerHTML = o.plans.map((p) => `<div class="card"><div class="muted small">${esc(p.star)}${p.plan === 'trial' ? ' · free trial' : ''}</div><div class="big">${p.count}</div><div class="muted small">role: ${esc(p.role)}</div></div>`).join('')
         + `<div class="card"><div class="muted small">No plan</div><div class="big">${o.noPlan}</div><div class="muted small">no plan role: trial over, or staff</div></div>`;
-      $('botsBox').innerHTML = `<p><span class="dot ${o.bots.supervisor ? 'on' : ''}"></span>Supervisor ${o.bots.supervisor ? 'running' : 'not running'} · ${o.bots.running} of 2 bots running</p>`
+      $('botsBox').innerHTML = `<p><span class="dot ${o.bots.supervisor ? 'on' : ''}"></span>Supervisor ${o.bots.supervisor ? 'running' : 'not running'} · ${o.bots.running} of ${o.bots.of} bots running</p>`
         + o.bots.logs.map((l) => `<p class="small muted">${esc(l.bot)}: last log line ${when(l.lastLog)}</p>`).join('');
     } catch (e) { fail(e); }
   };
@@ -342,12 +409,149 @@ pre{background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:
     try { const r = await call('POST', '/api/register'); $('botOut').innerHTML = `<pre>${esc(r.output)}</pre>`; } catch (e) { $('botOut').innerHTML = ''; fail(e); }
   });
   $('restartBtn').addEventListener('click', async () => {
-    if (!confirm('Restart both PC bots? The supervisor starts them again within seconds.')) return;
+    if (!confirm('Restart the PC bots? The supervisor starts them again within seconds.')) return;
     try { const r = await call('POST', '/api/restart'); flash(`Restarted ${r.restarted} bot${r.restarted === 1 ? '' : 's'}.`); setTimeout(loaders.bot, 4000); } catch (e) { fail(e); }
   });
 
+  // class rep
+  loaders.rep = async () => {
+    try {
+      const s = await call('GET', '/api/rep');
+      $('repState').innerHTML = `<span class="dot ${s.paused ? '' : 'on'}"></span>${s.paused ? `Paused from ${esc(s.pausedFrom)}` : 'On'} · ${s.postsToday} of 3 posts today · ${s.waiting} messages waiting${s.held ? ` · ${s.held} held for the morning` : ''}`;
+      $('repPause').textContent = s.paused ? 'Resume' : 'Pause';
+      $('repPause').dataset.paused = String(s.paused);
+      $('repUpcoming').innerHTML = s.upcoming.length ? `<table><tbody>${s.upcoming.map((e) => `<tr><td><b>${esc(e.day)}</b>${e.time ? ` ${esc(e.time)}` : ''}</td><td>${esc(e.title)}${e.unit ? ` <span class="muted small">${esc(e.unit)}</span>` : ''}${e.place ? `<div class="small muted">${esc(e.place)}</div>` : ''}</td><td class="small muted">${esc(e.from)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nothing dated yet.</p>';
+      $('repLinked').innerHTML = s.linked.length ? s.linked.map((l) => `<p class="small">${esc(l.unit)} · ${when(l.at)}</p>`).join('') : '<p class="muted">None yet. When a CAT or exam is announced, the unit\'s Hub link goes to the class group (once a week per unit).</p>';
+      $('repLog').textContent = s.log.join('\n') || 'Nothing yet today.';
+    } catch (e) { fail(e); }
+  };
+  $('repRefresh').addEventListener('click', () => loaders.rep());
+  $('repPause').addEventListener('click', async () => {
+    const pausing = $('repPause').dataset.paused !== 'true';
+    try { await call('POST', '/api/rep/pause', { paused: pausing }); flash(pausing ? 'Paused: nothing goes to the class group until you resume.' : 'Resumed.'); loaders.rep(); } catch (e) { fail(e); }
+  });
+
+  // crux
+  const bar = (n, max) => `<div class="bar" style="width:140px;display:inline-block;vertical-align:middle"><span style="width:${max ? Math.round((100 * n) / max) : 0}%"></span></div>`;
+  loaders.crux = async () => {
+    $('cruxUnits').textContent = 'Loading…';
+    try {
+      const m = await call('GET', '/api/crux');
+      $('cruxNote').textContent = m.note;
+      $('cruxCards').innerHTML = [['Students, 7 days', m.students7], ['Students, 30 days', m.students30], ['Sessions, 30 days', m.sessions30], ['Tutor answers, 7 days', m.answers7], ['Downloads, 7 days', m.downloads7]]
+        .map(([k, v]) => `<div class="card"><div class="muted small">${k}</div><div class="big">${v}</div></div>`).join('');
+      const top = m.units[0]?.sessions || 0;
+      $('cruxUnits').innerHTML = m.units.length ? `<table><tbody>${m.units.map((u) => `<tr><td>${esc(u.unit)}</td><td>${bar(u.sessions, top)}</td><td class="small">${u.sessions} session${u.sessions === 1 ? '' : 's'} · ${u.students} student${u.students === 1 ? '' : 's'}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">No sessions in the last 30 days.</p>';
+      $('cruxFiles').innerHTML = m.files.length ? m.files.map((f) => `<p class="small">${esc(f.name)} <span class="muted">· ${f.sessions}</span></p>`).join('') : '<p class="muted">No files in recent sessions.</p>';
+      const peak = Math.max(1, ...m.days.map((d) => d.sessions + d.downloads));
+      $('cruxDays').innerHTML = `<table><thead><tr><th>Day</th><th>Sessions</th><th>Downloads</th><th>Tutor answers</th><th></th></tr></thead><tbody>${m.days.map((d) => `<tr><td>${esc(d.day)}</td><td>${d.sessions}</td><td>${d.downloads}</td><td>${d.answers}</td><td>${bar(d.sessions + d.downloads, peak)}</td></tr>`).join('')}</tbody></table>`;
+    } catch (e) { $('cruxUnits').textContent = ''; fail(e); }
+  };
+
+  // charts: one series each (the title names it), hover for the number, a table under each
+  const short = (d) => { const [, m, day] = d.split('-'); return `${Number(day)} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][m - 1]}`; };
+  const tableOf = (rows, a, b) => `<details><summary>Table</summary><table><thead><tr><th>${a}</th><th>${b}</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v}</td></tr>`).join('')}</tbody></table></details>`;
+  const columns = (title, days, what, { h = 150, sub = '' } = {}) => {
+    const W = 600, top = 14, bottom = 22, max = Math.max(1, ...days.map((d) => d.n));
+    const step = W / days.length, bw = Math.max(2, step - 2), y = (v) => top + (h - top - bottom) * (1 - v / max), base = h - bottom;
+    const bars = days.map((d, i) => {
+      const x = i * step + 1, yy = y(d.n), r = Math.min(4, bw / 2, base - yy);
+      const path = d.n ? `M${x},${base}V${yy + r}Q${x},${yy} ${x + r},${yy}H${x + bw - r}Q${x + bw},${yy} ${x + bw},${yy + r}V${base}Z` : '';
+      return `<g><rect class="hit" x="${i * step}" y="${top}" width="${step}" height="${base - top}" data-tip="${esc(short(d.day))}: ${d.n} ${esc(what)}"></rect>${path ? `<path class="col" d="${path}"></path>` : ''}</g>`;
+    }).join('');
+    const ticks = [0, Math.floor(days.length / 2), days.length - 1].map((i) => `<text class="axis" x="${i * step + step / 2}" y="${h - 6}" text-anchor="middle">${esc(short(days[i].day))}</text>`).join('');
+    const total = days.reduce((n, d) => n + d.n, 0);
+    return `<div class="card chart"><h3 style="margin:0">${esc(title)}</h3><p class="small muted" style="margin:2px 0 8px">${total} in ${days.length} days${sub ? ` · ${esc(sub)}` : ''}</p>
+      <svg viewBox="0 0 ${W} ${h}" role="img" aria-label="${esc(title)}: ${total} in ${days.length} days"><line class="grid-line" x1="0" x2="${W}" y1="${top}" y2="${top}"></line><text class="axis" x="0" y="${top - 4}">${max}</text><line class="grid-line" x1="0" x2="${W}" y1="${base}" y2="${base}"></line>${bars}${ticks}</svg>
+      ${tableOf(days.map((d) => [d.day, d.n]), 'Day', what)}</div>`;
+  };
+  const hbars = (title, rows, what, sub = '') => {
+    const max = Math.max(1, ...rows.map((r) => r.n));
+    return `<div class="card chart"><h3 style="margin:0 0 8px">${esc(title)}</h3>${sub ? `<p class="small muted" style="margin:-4px 0 8px">${esc(sub)}</p>` : ''}${rows.length ? `<div class="hb">${rows.map((r) => `<div title="${esc(r.label)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.label)}</div><div class="track" data-tip="${esc(r.label)}: ${r.n} ${esc(what)}"><div class="fill" style="width:${(100 * r.n) / max}%"></div></div><div class="v">${r.n}${r.extra ? ` <span class="small">· ${esc(r.extra)}</span>` : ''}</div>`).join('')}</div>` : '<p class="muted">Nothing yet.</p>'}</div>`;
+  };
+  document.addEventListener('mousemove', (e) => {
+    const t = e.target.closest?.('[data-tip]');
+    if (!t) { $('tip').hidden = true; return; }
+    $('tip').textContent = t.dataset.tip; $('tip').hidden = false;
+    $('tip').style.left = `${Math.min(e.clientX + 12, innerWidth - $('tip').offsetWidth - 8)}px`; $('tip').style.top = `${e.clientY + 14}px`;
+  });
+
+  loaders.stats = async () => {
+    const [a, c] = await Promise.all([call('GET', '/api/analytics').catch((e) => { fail(e); return null; }), call('GET', '/api/crux').catch(() => null)]);
+    if (!a) return;
+    const notes = [c?.stale ? c.note : '', a.hubNote].filter(Boolean);
+    $('statsNote').textContent = `Crux, the Hub, the WhatsApp reader, the class-rep watcher and the PC bots. Hover a bar for its number.${notes.length ? ` ${notes.join(' ')}` : ''}`;
+    const cards = [
+      ['Crux students, 30 days', c?.students30 ?? '—'], ['Crux tutor answers, 7 days', c?.answers7 ?? '—'],
+      ['Files added to the Hub, 30 days', a.hub ? a.hub.files.reduce((n, d) => n + d.n, 0) : '—'], ['People logging work, 30 days', a.hub?.loggers ?? '—'],
+      ['WhatsApp groups copied from', a.whatsapp.groups.length], ['WhatsApp groups the class rep reads', a.whatsapp.watched.length],
+    ];
+    $('statsCards').innerHTML = cards.map(([k, v]) => `<div class="card"><div class="muted small">${k}</div><div class="big">${v}</div></div>`).join('');
+    const out = [];
+    if (c) {
+      out.push(columns('Crux sessions started', c.days.map((d) => ({ day: d.day, n: d.sessions })), 'sessions'));
+      out.push(columns('Crux tutor answers', c.days.map((d) => ({ day: d.day, n: d.answers })), 'answers'));
+      out.push(hbars('Units studied in Crux (30 days)', c.units.map((u) => ({ label: u.unit, n: u.sessions, extra: `${u.students} student${u.students === 1 ? '' : 's'}` })), 'sessions'));
+      out.push(columns('Hub downloads from Crux', c.days.map((d) => ({ day: d.day, n: d.downloads })), 'downloads'));
+    }
+    if (a.hub) {
+      out.push(columns('Files added to the Hub', a.hub.files, 'files'));
+      out.push(hbars('Hub files added by unit (30 days)', a.hub.units.map((u) => ({ label: u.unit, n: u.n })), 'files'));
+      out.push(columns('/log entries', a.hub.logs, 'entries'));
+    }
+    out.push(hbars('WhatsApp files copied, by group', a.whatsapp.groups.map((g) => ({ label: g.name, n: g.copied, extra: `of ${g.seen}` })), 'files', `${a.whatsapp.total} copied from ${a.whatsapp.groups.length} groups (copied of seen)`));
+    out.push(columns('WhatsApp files copied', a.whatsapp.days, 'files', { sub: 'by the day they were shared' }));
+    const r = a.rep;
+    out.push(hbars('Class rep, last 14 days', [['Posted to the class group', r.sent], ['Dated items remembered', r.remember], ['Heads-ups sent to you', r.self], ['Held for the morning', r.hold], ['Skipped', r.skip]].map(([label, n]) => ({ label, n })), 'items', `Reads: ${a.whatsapp.watched.join(', ')}`));
+    out.push(`<div class="card chart" style="grid-column:1/-1"><h3 style="margin:0">Bot crashes and restarts, last 14 days</h3><p class="small muted" style="margin:2px 0 8px">Each restart the supervisor logged. Zero is the goal.</p><div class="multi">${a.bots.map((b) => `<div><div class="small"><b>${esc(b.bot)}</b> · ${b.days.reduce((n, d) => n + d.n, 0)}</div>${columns('', b.days, 'restarts', { h: 90 }).replace(/^<div class="card chart"><h3[^>]*><\/h3>/, '<div class="chart">')}</div>`).join('')}</div></div>`);
+    $('statsCharts').innerHTML = out.join('');
+  };
+
+  // add files
+  let picked = [];
+  const drawPicked = () => {
+    $('upList').innerHTML = picked.map((f, i) => `<p class="small" id="up${i}">${esc(f.name)} <span class="muted">· ${(f.size / 1048576).toFixed(1)} MB</span></p>`).join('');
+    $('upSend').disabled = !picked.length;
+  };
+  $('upFiles').addEventListener('change', (e) => { picked = [...e.target.files]; drawPicked(); });
+  $('upZone').addEventListener('dragover', (e) => { e.preventDefault(); $('upZone').style.borderColor = 'var(--accent)'; });
+  $('upZone').addEventListener('dragleave', () => { $('upZone').style.borderColor = ''; });
+  $('upZone').addEventListener('drop', (e) => { e.preventDefault(); $('upZone').style.borderColor = ''; picked = [...e.dataTransfer.files]; drawPicked(); });
+  $('upSend').addEventListener('click', async () => {
+    $('upSend').disabled = true;
+    let ok = 0;
+    for (const [i, f] of picked.entries()) {
+      const row = $(`up${i}`);
+      row.insertAdjacentHTML('beforeend', ' <span class="muted">· sending…</span>');
+      try {
+        const r = await fetch(`/api/upload?name=${encodeURIComponent(f.name)}&unit=${encodeURIComponent($('upUnit').value.trim())}`, { method: 'POST', headers: { 'x-dash-key': KEY, 'Content-Type': 'application/octet-stream' }, body: f });
+        const d = await r.json().catch(() => null);
+        if (!r.ok) throw new Error(d?.error || `Failed (${r.status})`);
+        row.lastElementChild.textContent = d.queued ? `· saved on this PC (Google Drive isn't there); it moves to Drop when Drive is back` : `· added as ${d.saved}`; row.lastElementChild.style.color = 'var(--good)'; ok++;
+      } catch (err) { row.lastElementChild.textContent = `· ${err.message}`; row.lastElementChild.style.color = 'var(--bad)'; }
+    }
+    flash(`${ok} of ${picked.length} added. The drive dumper posts them within a few minutes.`, ok === picked.length ? 'good' : 'bad');
+    picked = []; $('upFiles').value = ''; $('upSend').disabled = true;
+    loadDrop();
+  });
+  const loadDrop = async () => {
+    try {
+      const d = await call('GET', '/api/drop');
+      $('queuedCard').hidden = !d.queued.length;
+      $('queuedBox').innerHTML = `<p class="small muted">${d.queued.length} file${d.queued.length === 1 ? '' : 's'} saved on this PC. They move into Drop by themselves, within a minute of Google Drive being back.</p><table><tbody>${d.queued.map((f) => `<tr><td class="small">${esc(f.name)}</td><td class="small muted">${(f.bytes / 1048576).toFixed(1)} MB</td><td class="small muted">${when(f.at)}</td></tr>`).join('')}</tbody></table>`;
+      $('dropBox').innerHTML = !d.available ? `<p class="msg bad">${esc(d.drop)} isn't there: Google Drive isn't running or is signed out. Files you add now are saved on this PC and move over when it's back.</p>`
+        : `<p class="small muted">${d.waiting} waiting${d.problems ? ` · <b>${d.problems} in Problems</b>` : ''}</p>` + (d.recent.length ? `<table><tbody>${d.recent.map((f) => `<tr><td class="small">${esc(f.name)}</td><td class="small muted">${(f.bytes / 1048576).toFixed(1)} MB</td><td class="small muted">${when(f.at)}</td></tr>`).join('')}</tbody></table>` : '<p class="muted">Nothing waiting: everything has been posted.</p>');
+    } catch (e) { fail(e); }
+  };
+  loaders.files = async () => {
+    loadDrop();
+    if (!$('unitOptions').children.length) {
+      try { const u = await call('GET', '/api/units'); $('unitOptions').innerHTML = u.map((x) => `<option value="${esc(x.code)}">${esc(x.title)}</option>`).join(''); } catch (e) { fail(e); }
+    }
+  };
+
   if (!KEY) flash('Open the dashboard from the link the start window printed.', 'bad');
-  else show(['overview', 'announce', 'payments', 'discord', 'bot'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'overview');
+  else show(['overview', 'rep', 'stats', 'crux', 'files', 'announce', 'payments', 'discord', 'bot'].includes(new URLSearchParams(location.search).get('tab')) ? new URLSearchParams(location.search).get('tab') : 'overview');
 })();
 </script>
 </body>

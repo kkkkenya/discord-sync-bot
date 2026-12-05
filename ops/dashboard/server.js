@@ -7,6 +7,7 @@ import { spawn, execFile } from 'node:child_process';
 import { randomBytes, timingSafeEqual } from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
+import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,7 @@ const { GUILD_ID, ROLES, CHANNELS } = await import('../../lib/config.js');
 const { PLAN_NAMES } = await import('../../lib/plan-names.js');
 const announce = await import('../../pc/announce/stage.js');
 const { pendingPayments, tail, isLocalHost } = await import('./util.js');
+const extra = await import('./extra.js');
 
 const PORT = Number(process.env.DASH_PORT) || 4180;
 const KEY = randomBytes(24).toString('base64url');
@@ -62,24 +64,26 @@ async function botStatus() {
   const procs = await nodeProcesses();
   const supervisor = procs.find((p) => /ops[\\/]supervise\.js/.test(p.CommandLine || ''));
   const children = supervisor ? procs.filter((p) => p.ParentProcessId === supervisor.ProcessId) : [];
-  const logs = ['pc', 'community'].map((dir) => {
+  const names = { pc: 'Drive dumper', community: 'Hub buddy', whatsapp: 'WhatsApp + class rep' };
+  const logs = Object.keys(names).map((dir) => {
     const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
     const f = path.join(ROOT, dir, 'data', 'logs', `${day}.log`);
-    return { bot: dir === 'pc' ? 'Drive dumper' : 'Hub buddy', lastLog: fs.existsSync(f) ? fs.statSync(f).mtime.toISOString() : null };
+    return { bot: names[dir], lastLog: fs.existsSync(f) ? fs.statSync(f).mtime.toISOString() : null };
   });
-  return { supervisor: Boolean(supervisor), running: children.length, logs };
+  const bots = children.filter((p) => !/dashboard/.test(p.CommandLine || ''));
+  return { supervisor: Boolean(supervisor), running: bots.length, of: Object.keys(names).length, logs };
 }
 async function restartBots() {
   const procs = await nodeProcesses();
   const supervisor = procs.find((p) => /ops[\\/]supervise\.js/.test(p.CommandLine || ''));
   if (!supervisor) throw bad('The supervisor is not running. Start it with: powershell -File ops\\install-task.ps1', 409);
-  const children = procs.filter((p) => p.ParentProcessId === supervisor.ProcessId);
+  const children = procs.filter((p) => p.ParentProcessId === supervisor.ProcessId && !/dashboard/.test(p.CommandLine || ''));
   for (const c of children) { try { process.kill(c.ProcessId); } catch { /* already gone */ } }
   return { restarted: children.length };
 }
 
 function logs(bot) {
-  const dir = bot === 'community' ? 'community' : 'pc';
+  const dir = ['community', 'whatsapp'].includes(bot) ? bot : 'pc';
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
   const base = path.join(ROOT, dir, 'data', 'logs');
   return { today: tail(path.join(base, `${day}.log`), 80), restarts: tail(path.join(base, 'restarts.log'), 15) };
@@ -169,6 +173,12 @@ const routes = {
   'POST /api/register': () => registerCommands(),
   'POST /api/restart': () => restartBots(),
   'GET /api/logs': (q) => logs(q.get('bot')),
+  'GET /api/rep': () => extra.repStatus(ROOT),
+  'POST /api/rep/pause': (q, b) => extra.setRepPaused(ROOT, Boolean(b.paused)),
+  'GET /api/crux': () => extra.cruxMetrics(ROOT),
+  'GET /api/analytics': () => extra.analytics(ROOT),
+  'GET /api/units': () => extra.unitList(ROOT),
+  'GET /api/drop': () => extra.dropStatus(ROOT),
 };
 
 const send = (res, status, body, type = 'application/json') => {
@@ -182,9 +192,13 @@ const server = http.createServer(async (req, res) => {
   if (!isLocalHost(req.headers.host, PORT)) return send(res, 403, { error: 'Local only.' });
   const url = new URL(req.url, `http://${req.headers.host}`);
   if (req.method === 'GET' && url.pathname === '/') return send(res, 200, PAGE, 'text/html');
-  const route = routes[`${req.method} ${url.pathname}`];
+  const route = routes[`${req.method} ${url.pathname}`] || (url.pathname === '/api/upload' && req.method === 'POST');
   if (!route) return send(res, 404, { error: 'Not found.' });
   if (!keyOk(req.headers['x-dash-key'])) return send(res, 401, { error: 'Open the dashboard from the link the start window printed.' });
+  if (req.method === 'POST' && url.pathname === '/api/upload') {
+    try { return send(res, 200, await extra.saveUpload(ROOT, req, url.searchParams)); }
+    catch (e) { return send(res, e.status || 500, { error: String(e.message).slice(0, 300) }); }
+  }
   let body = {};
   if (['POST', 'PUT', 'PATCH'].includes(req.method)) {
     let raw = '';
@@ -198,5 +212,17 @@ const server = http.createServer(async (req, res) => {
 server.listen(PORT, '127.0.0.1', () => {
   const link = `http://localhost:${PORT}/#key=${KEY}`;
   console.log(`Hub dashboard: ${link}\nKeep this window open. Close it to stop the dashboard.`);
-  if (!process.argv.includes('--no-open')) spawn('cmd', ['/c', 'start', '', link], { windowsHide: true, detached: true }).unref();
+  // the current link in a file (it changes with each start): double-click ops\data\dashboard.url to open it
+  fs.mkdirSync(path.join(ROOT, 'ops', 'data'), { recursive: true });
+  fs.writeFileSync(path.join(ROOT, 'ops', 'data', 'dashboard.url'), `[InternetShortcut]\r\nURL=${link}\r\n`);
+  // under the supervisor: open the browser once after each boot, not on every restart
+  const boot = String(Math.round((Date.now() - os.uptime() * 1000) / 600000));
+  const mark = path.join(ROOT, 'ops', 'data', 'dashboard-opened.txt');
+  const opened = fs.existsSync(mark) && fs.readFileSync(mark, 'utf8') === boot;
+  const open = process.env.SUPERVISED ? !opened : !process.argv.includes('--no-open');
+  if (open) { fs.writeFileSync(mark, boot); spawn('cmd', ['/c', 'start', '', link], { windowsHide: true, detached: true }).unref(); }
+  // files added while Google Drive was away move into Drop once it's back
+  const flush = () => { try { const n = extra.flushOutbox(ROOT); if (n) console.log(`outbox: moved ${n} file${n === 1 ? '' : 's'} into Drop`); } catch (e) { console.log(`outbox: ${e.message}`); } };
+  flush();
+  setInterval(flush, 60000);
 });

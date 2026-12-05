@@ -5,10 +5,12 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseEnv } from 'node:util';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const LH = 'C:/Users/grego/Downloads/learnharness';
-const HUB = 'G:/My Drive/Hub Dumper';
+// the Hub Dumper folder: DUMPER_DIR in pc/.env (it moved to another Drive account on 2026-12-05)
+const HUB = (() => { try { return parseEnv(readFileSync(join(ROOT, 'pc/.env'), 'utf8')).DUMPER_DIR || 'G:/My Drive/Hub Dumper'; } catch { return 'G:/My Drive/Hub Dumper'; } })();
 const SKIP = new Set(['From Crux', 'WhatsApp']);
 const PORT = Number(process.env.PORT) || 4700;
 

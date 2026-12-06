@@ -1,15 +1,15 @@
 {
-  "version": "0.10.0",
+  "version": "0.10.1",
   "url": "https://github.com/kkkkenya/crux-desktop/releases/latest/download/Crux-Setup.exe",
-  "notes": "Figures in every session, electrical figures (circuits, power triangles, phasors, waveforms, Bode plots), copy and paste, maths that shows properly, and your documents cited by page.",
-  "released": "2026-12-05",
+  "notes": "Your files beside the lesson: Sources opens them, and the file the tutor means opens at that place.",
+  "released": "2026-12-06",
   "patch": {
-    "version": "0.8.1",
-    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.8.1/crux-harness-server-0.8.1.zip",
-    "sha256": "3ae4348b46f70a616540285b94ac48364be31c00eb52e761d098828cad4cde7b",
-    "size": 64418708,
-    "shell": "0.8.0",
-    "sig": "KUeUUvIaW67cpU4y0L0xqf+fn6ffmOm/idIKW6NGiEGx0vL/mWRSWnriEvO7SdE0ZwxqdfnRQ3AQjPE8Vv6IDA=="
+    "version": "0.10.1",
+    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.1/crux-harness-server-0.10.1.zip",
+    "sha256": "6566b1ba42d4a11c872a135ccaf811f58b5cd49741b4f23ed85d0bb040f43edb",
+    "size": 74898386,
+    "shell": "0.10.0",
+    "sig": "OyJZUIdH1PDCC/EwqGZr48N10jl8X4b73SZVmMaigf1WszWy7PZYKm+dxL4Vq8HLG+m7glkw1PbAlQagz8b9BQ=="
   },
   "installer": {
     "version": "0.10.0",

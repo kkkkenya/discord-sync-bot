@@ -1,15 +1,15 @@
 {
-  "version": "0.10.1",
+  "version": "0.10.2",
   "url": "https://github.com/kkkkenya/crux-desktop/releases/latest/download/Crux-Setup.exe",
-  "notes": "Your files beside the lesson: Sources opens them, and the file the tutor means opens at that place.",
+  "notes": "The tutor's references are links now: click one and your real file opens beside the lesson, at that page.",
   "released": "2026-12-06",
   "patch": {
-    "version": "0.10.1",
-    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.1/crux-harness-server-0.10.1.zip",
-    "sha256": "6566b1ba42d4a11c872a135ccaf811f58b5cd49741b4f23ed85d0bb040f43edb",
-    "size": 74898386,
+    "version": "0.10.2",
+    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.2/crux-harness-server-0.10.2.zip",
+    "sha256": "547a02f8c540e2f449da955acaef0fccbaa672ad1a334b16d55fabed4e2c6664",
+    "size": 75048316,
     "shell": "0.10.0",
-    "sig": "OyJZUIdH1PDCC/EwqGZr48N10jl8X4b73SZVmMaigf1WszWy7PZYKm+dxL4Vq8HLG+m7glkw1PbAlQagz8b9BQ=="
+    "sig": "74fnU0VZSXeqyJ3r87J2xza1Fh7c41iLSkKzX6gZV41ZAPAumEmVuo3G6iGaviKPEH5Ik2iqsC4MiaowOCFQAA=="
   },
   "installer": {
     "version": "0.10.0",

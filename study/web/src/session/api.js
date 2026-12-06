@@ -19,6 +19,8 @@ const json = async (method, path, body) => {
 
 // { id, kind, title, messages, tree, running, answersLeft }
 export const getSession = (id) => json('GET', `sessions/${encodeURIComponent(id)}`);
+// one of the session's files, for the context sidebar: { name, text } -> the text
+export const getSourceText = async (id, n) => (await json('GET', `sessions/${encodeURIComponent(id)}/sources/${n}`)).text;
 export const getAllowance = () => json('GET', 'allowance');
 export const renameSession = (id, title) => json('PATCH', `sessions/${encodeURIComponent(id)}`, { title });
 // the silent dismissals (a skipped question, a discarded problem): no model call

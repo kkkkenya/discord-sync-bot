@@ -29,6 +29,8 @@ export const SYNC_LIST = [
   'lib/mechanics',
   // Added by U1: imports the copy needs (pure, no fs).
   'src/core/chains.ts', 'src/core/value-debris.ts', 'src/core/calibration.ts', 'src/core/compaction.ts', 'lib/code/cases.ts',
+  // The context sidebar's reference matching (pure).
+  'lib/document-refs.ts',
 ];
 
 const sha = (buf) => createHash('sha1').update(buf).digest('hex');

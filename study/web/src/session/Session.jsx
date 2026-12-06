@@ -3,7 +3,8 @@ import { Icon } from '../icons.jsx';
 import Sheet from '../Sheet.jsx';
 import { cleanMarkdown } from '../notes-parse.js';
 import Markdown, { copyText } from '../md/Markdown.jsx';
-import { dismiss, getSession, OFFLINE_LINE, sendTurn } from './api.js';
+import { dismiss, getSession, getSourceText, OFFLINE_LINE, sendTurn } from './api.js';
+import { SourcesPanel, useSources } from './Sources.jsx';
 import { AnsweredCard, ConcludeCard, PlanCard, ProblemCard, QuestionCard, ThinkingBubble } from './Cards.jsx';
 import { canCarryOn, dismissedAnswer, failedLine, optimisticFor, pausedAfterCheck, pendingOf, planOf, problemOf, toolQuestionKind, viewOf } from './model.js';
 
@@ -85,6 +86,9 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
   }, []);
 
   const messages = useMemo(() => (rec ? [...rec.messages, ...extra, ...(live ? [live] : [])] : []), [rec, extra, live]);
+  // the context sidebar: the session's files, opened where the tutor's latest message points (Sources.jsx)
+  const src = useSources(id, rec?.sources, messages);
+  const sourceText = useCallback((n) => getSourceText(id, n), [id]);
   const running = phase !== 'idle';
   const streaming = useMemo(() => new Set(live ? [LIVE] : []), [live]);
   const view = useMemo(() => viewOf(messages, running, execs, streaming), [messages, running, execs, streaming]);
@@ -197,13 +201,14 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
     if (kind === 'teach' && !pending && pausedAfterCheck(messages)) chips.push(['Next question', () => send({ type: 'next' })]);
     if (!pending && !failed && canCarryOn(messages)) chips.push(['Carry on', () => send({ type: 'continue' })]);
   }
+  if (src.target?.ref && !src.open) chips.push([`Show ${src.label}`, src.showRef]);
 
   const sources = (rec.sources?.length ? rec.sources.map((x) => x.name) : filesNow).filter(Boolean);
   return (
     <>
       <div className="sess-body" ref={body} onScroll={onScroll}>
         <div className="sess-col">
-          {sources.length > 0 && <ul className="st-chips st-attached" aria-label="Files in this session">{sources.map((n, i) => <li key={`${n}${i}`} className="st-chip"><Icon name="file" /><span className="st-chip-name">{n}</span></li>)}</ul>}
+          {sources.length > 0 && <ul className="st-chips st-attached" aria-label="Files in this session">{sources.map((n, i) => <li key={`${n}${i}`} className="st-chip">{src.docs[i] ? <button type="button" className="srcs-chip" onClick={() => src.show(i)} aria-label={`Open ${n}`}><Icon name="file" /><span className="st-chip-name">{n}</span></button> : <><Icon name="file" /><span className="st-chip-name">{n}</span></>}</li>)}</ul>}
           {view.map((m, mi) => {
             if (m.role === 'user') {
               return m.parts.map((p, pi) => {
@@ -274,6 +279,7 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
         )}
       </footer>
       {planOpen && plan && <PlanSheet plan={plan} onClose={() => setPlanOpen(false)} />}
+      <SourcesPanel sessionId={id} src={src} getText={sourceText} />
     </>
   );
 }

@@ -174,9 +174,16 @@ export function makeTutorRoutes({
     return json({ id });
   }
 
+  // The context sidebar matches the tutor's words against each file's name and its own title (lib/document-refs.ts docTitle).
+  const sourceTitle = (text) => {
+    const t = String(text || '');
+    const h = /^#{1,3}\s+(.+)$/m.exec(t);
+    return h ? h[1].trim().slice(0, 160) : t.replace(/\s+/g, ' ').trim().slice(0, 240);
+  };
+
   async function view(user, row) {
     const record = row.record || {};
-    return { id: row.id, kind: row.kind, title: row.title, messages: record.messages || [], tree: record.tree ?? null, sources: (record.sources || []).map((x) => ({ name: x.name, chars: String(x.text || '').length })), running: row.running, answersLeft: await allowance.left(user).catch(() => 0) };
+    return { id: row.id, kind: row.kind, title: row.title, messages: record.messages || [], tree: record.tree ?? null, sources: (record.sources || []).map((x) => ({ name: x.name, chars: String(x.text || '').length, title: sourceTitle(x.text) })), running: row.running, answersLeft: await allowance.left(user).catch(() => 0) };
   }
 
   async function turn(user, body) {
@@ -292,6 +299,13 @@ export function makeTutorRoutes({
           return (await store.rename(user.id, id, title)) ? json({ ok: true }) : fail('That session was not found.', 404);
         }
         if (method === 'DELETE') return (await store.remove(user.id, id)) ? json({ ok: true }) : fail('That session was not found.', 404);
+      }
+      // one file's text for the context sidebar, chosen by its place in the session's sources
+      if (head === 'sessions' && id && parts[2] === 'sources' && /^\d+$/.test(parts[3] || '') && parts.length === 4 && method === 'GET') {
+        const row = await store.get(user.id, id);
+        if (!row) return fail('That session was not found.', 404);
+        const src = (row.record?.sources || [])[Number(parts[3])];
+        return src ? json({ name: src.name, text: String(src.text || '') }) : fail('That file is not in this session.', 404);
       }
       if (head === 'turn' && method === 'POST') return await turn(user, body);
       if (head === 'dismiss' && method === 'POST') return await dismiss(user, body);

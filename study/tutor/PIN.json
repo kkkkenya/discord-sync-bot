@@ -1,9 +1,10 @@
 {
-  "commit": "f8b2fd55d5fcd61674b460a07363abc25e140a94",
+  "commit": "511b9df19e3cbc3c6e5dc8030b23f4dc409a0187",
   "dirty": false,
-  "syncedAt": "2026-12-04T23:55:12.493Z",
+  "syncedAt": "2026-12-06T09:36:41.436Z",
   "files": {
     "lib/code/cases.ts": "09013d28387fc6329f8d75cc557369c94564bd4a",
+    "lib/document-refs.ts": "5e16128d842173ceaa026a18ebe31cb0c3479b2a",
     "lib/mechanics/beam.ts": "000fe7fdc484e6fe90b4c2283dd7b48fea79d91a",
     "lib/mechanics/bode.ts": "5ee56ffbea246e5b5e40027036a49abd0ebc3607",
     "lib/mechanics/circuit.ts": "dd40ac32278a9cf20c4ab505db8dec2c9e0a1d3a",
@@ -62,7 +63,7 @@
     "src/core/compaction.ts": "37f7728bc9d645d427f9b1a964ecccb24383d77e",
     "src/core/content-reader.ts": "c46ab1caa942cae8793fdfec58ace42a143453d7",
     "src/core/contracts.ts": "9366275c670761f66198c46dc8e85b053076c3a4",
-    "src/core/contracts/chat.ts": "a6b1d1406a21f1bd00fa5ee091b76ce59261ea23",
+    "src/core/contracts/chat.ts": "bc16cbcdddb444b278dc7f743098d8a431eab66c",
     "src/core/contracts/chatgpt.ts": "c0fda6379f0fe147f7a8604351be557b2ff60a65",
     "src/core/contracts/claude-code.ts": "17bba07b71804ebe6b1eb476600f4ae457c12643",
     "src/core/contracts/graph.ts": "2b9d8d5cfce09a07d020727daa7996b22e9f0990",

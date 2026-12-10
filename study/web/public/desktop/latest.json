@@ -1,15 +1,15 @@
 {
-  "version": "0.10.4",
+  "version": "0.10.5",
   "url": "https://github.com/kkkkenya/crux-desktop/releases/latest/download/Crux-Setup.exe",
-  "notes": "The tutor's thinking shows again, its links open your files, and the tutor sometimes asks you to read a short passage first.",
-  "released": "2026-12-06",
+  "notes": "Beam cuts and bending moment diagrams in parts, plus interactive graphs and mechanisms.",
+  "released": "2026-12-10",
   "patch": {
-    "version": "0.10.4",
-    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.4/crux-harness-server-0.10.4.zip",
-    "sha256": "96816c122a98b9e1f6802dab61988ab7cf92c605150a9e48bcc54cd1fe12ee09",
-    "size": 75049534,
+    "version": "0.10.5",
+    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.5/crux-harness-server-0.10.5.zip",
+    "sha256": "eb5e19964981a9c4e2961c832bd0d89f74d86c41784984cef13da1394125b353",
+    "size": 74208917,
     "shell": "0.10.0",
-    "sig": "FSSvSRxwHQfkXTrZjegQMLAj86g2aJf6x7QJ/JEsXj/ZFgI5te9CUvxabCqGjnUqxrn+QzZVHP9fcHdSfJnYAQ=="
+    "sig": "NQrvaGqmtiE9Q7dBi8mhhW/dXIfUiQLs0jRXx5jLKUTgpj1rfPQ8UXCTnZGtXDrKGS4COR1lWRE+nBYrZySuBg=="
   },
   "installer": {
     "version": "0.10.0",

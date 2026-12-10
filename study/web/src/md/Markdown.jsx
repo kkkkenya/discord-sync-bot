@@ -36,6 +36,39 @@ export { copyText };
 
 const fmt = (n, step) => n.toFixed(Math.max(0, Math.min(4, Math.ceil(-Math.log10(step || 1)))));
 
+// Play / Pause for a playable control (a crank angle): one sweep of its range takes SWEEP_MS, about 24 frames a second,
+// wrapping at the end. Stops when paused or when the figure leaves the page.
+const SWEEP_MS = 4000;
+function playButton(c, get, set, fig) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'md-fbd-play';
+  let raf = 0;
+  const show = (on) => {
+    btn.textContent = on ? 'Pause' : 'Play';
+    btn.setAttribute('aria-pressed', String(on));
+    btn.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${c.label}`);
+  };
+  const stop = () => { cancelAnimationFrame(raf); raf = 0; show(false); };
+  btn.addEventListener('click', () => {
+    if (raf) { stop(); return; }
+    let last = performance.now();
+    const tick = (now) => {
+      if (!fig.isConnected) { stop(); return; }
+      if (now - last >= 40) {
+        const raw = get() + ((c.max - c.min) * (now - last)) / SWEEP_MS;
+        set(Math.round((raw > c.max ? c.min + (raw - c.max) : raw) / c.step) * c.step);
+        last = now;
+      }
+      raf = requestAnimationFrame(tick);
+    };
+    raf = requestAnimationFrame(tick);
+    show(true);
+  });
+  show(false);
+  return btn;
+}
+
 // sliders under a drawn figure: moving one re-solves and redraws in the browser, no model call
 function addSliders(fig) {
   if (fig.dataset.live) return;
@@ -61,13 +94,15 @@ function addSliders(fig) {
     row.innerHTML = `<span class="md-fbd-label">${esc(c.label)}</span><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}" aria-label="${esc(c.label)}"><output>${c.multiplier ? '×' : ''}${fmt(c.value, c.step)}${c.multiplier ? '' : esc(` ${c.unit}`.trimEnd())}</output>`;
     const input = row.querySelector('input');
     const out = row.querySelector('output');
-    input.addEventListener('input', () => {
-      const v = Number(input.value);
+    const set = (v) => {
       values[c.key] = v;
+      input.value = v;
       out.textContent = `${c.multiplier ? '×' : ''}${fmt(v, c.step)}${c.multiplier ? '' : ` ${c.unit}`.trimEnd()}`;
       redraw();
-    });
+    };
+    input.addEventListener('input', () => set(Number(input.value)));
     box.appendChild(row);
+    if (c.play) box.appendChild(playButton(c, () => values[c.key] ?? c.value, set, fig));
   });
   cap.addEventListener('click', (e) => {
     if (!e.target.closest('.md-fbd-reset')) return;

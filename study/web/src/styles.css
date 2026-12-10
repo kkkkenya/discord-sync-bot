@@ -1477,3 +1477,12 @@ h3.srcs-block { font-size: 15px; margin-top: var(--s4); white-space: normal; }
 
 /* ---- Prompt builder: the marking-scheme checklist ---- */
 .scheme-steps { margin: 0; padding-left: 1.3em; display: grid; gap: var(--s1); font-size: var(--t-s); }
+
+/* ---- Answered questions: the chosen option's maths renders (2026-12-10) ---- */
+.sess-picked p, .sess-line p { margin: 0; }
+/* long display maths: a little smaller on a phone so short working fits without sideways scrolling */
+@media (max-width: 480px) { .md .katex-display > .katex { font-size: 0.94em; } }
+.md-fbd-play { justify-self: start; min-height: 36px; padding: 0 var(--s3); border: 1px solid var(--separator); border-radius: var(--radius-s); background: var(--surface); color: var(--text); font-size: var(--t-s); cursor: pointer; }
+.md-fbd-play:hover { background: var(--surface-2); }
+.md-fbd-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.md-fbd-play[aria-pressed="true"] { border-color: var(--accent); }

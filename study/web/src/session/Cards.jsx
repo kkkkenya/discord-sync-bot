@@ -105,8 +105,11 @@ export function QuestionCard({ pending, onAnswer, onSkip, disabled }) {
 export function AnsweredCard({ part }) {
   const a = part.output;
   if (!a || typeof a !== 'object') return null;
-  if (a.dismissed) return <p className="sess-line">Skipped: {a.questionText}</p>;
-  const mine = a.dontKnow ? "I don't know" : a.text || [...(a.answers || []).map((x) => `${LETTERS[x.index - 1] || x.index}. ${x.label}`), a.other].filter(Boolean).join('\n');
+  // the question and the chosen options carry the tutor's maths ($x$), so they go through Markdown;
+  // what the student typed is shown as typed
+  if (a.dismissed) return <Markdown text={`Skipped: ${fix(a.questionText || '')}`} className="sess-line" />;
+  const picked = !a.dontKnow && !a.text;
+  const mine = a.dontKnow ? "I don't know" : a.text || [...(a.answers || []).map((x) => `${LETTERS[x.index - 1] || x.index}. ${x.label}`), a.other].filter(Boolean).join(picked ? '\n\n' : '\n');
   const verdict = a.kind === 'quiz' ? (a.dontKnow ? 'bad' : a.correct ? 'good' : 'bad') : '';
   const predict = a.questionType === 'predict';
   return (
@@ -116,7 +119,7 @@ export function AnsweredCard({ part }) {
         {verdict && <span className={`chip ${verdict}`}>{a.dontKnow ? 'Not known' : a.correct ? 'Correct' : 'Not quite'}</span>}
       </p>
       <Markdown text={fix(a.questionText)} className="sess-qtext" />
-      <p className="sess-mine"><span className="row-sub">You said</span><span className="sess-pre">{mine}</span></p>
+      <div className="sess-mine"><span className="row-sub">You said</span>{picked ? <Markdown text={fix(mine)} className="sess-picked" /> : <span className="sess-pre">{mine}</span>}</div>
       {a.kind === 'quiz' && a.explanation && (predict
         ? <details className="sess-why"><summary>Why</summary><Markdown text={fix(a.explanation)} /></details>
         : <Markdown text={fix(a.explanation)} className="sess-explain" />)}

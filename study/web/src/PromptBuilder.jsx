@@ -119,6 +119,7 @@ export default function PromptBuilder({ s, unit, target }) {
             <button type="button" className="btn primary" onClick={copy}>{copied ? 'Copied' : 'Copy prompt'}</button>
             <button type="button" className="btn" onClick={download}>Download pack (.md)</button>
           </div>
+          {pack.goal === 'scheme' && <ol className="scheme-steps">{pack.checklist.map((c) => <li key={c}>{c}</li>)}</ol>}
           <p className="muted small">Attach the pack, then paste the prompt. Open: {AIS.map(([n, url], i) => <Fragment key={n}>{i > 0 && ' · '}<a href={url} target="_blank" rel="noreferrer">{n}</a></Fragment>)}</p>
         </section>
       )}

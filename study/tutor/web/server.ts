@@ -1,6 +1,7 @@
 // Entry of the server bundle (tutor/dist/server.js). U1 part of the contract: agentFor, fauxEngine, MemoryChatStore.
 // runTurn / relayEngine / evidenceFrom (U7) are re-exported at the bottom.
 import { createFauxCore, fauxAssistantMessage, fauxText, fauxToolCall } from "@earendil-works/pi-ai";
+import units from "../../../lib/units.json";
 import { createPracticeAgent, createProberAgent, createTeacherAgent } from "../src/src/agent/teacher-agent.ts";
 import { createProberTools, createTeacherTools } from "../src/src/agent/tools.ts";
 import { practiceTools } from "../src/src/agent/tools/practice.ts";
@@ -43,12 +44,24 @@ export function kindOf(record: { kind?: string; messages: any[] }): AgentKind {
 	return hasProbeDone(record.messages ?? []) ? "teacher" : "prober";
 }
 
+const UNIT_TITLE = new Map<string, string>(
+	(units as Array<{ codes: string[]; title: string }>).flatMap((u) => u.codes.map((c) => [c.toUpperCase(), u.title] as const)),
+);
+
+function formatUnit(unit: string | null | undefined): string | undefined {
+	const code = unit?.trim();
+	if (!code) return undefined;
+	const title = UNIT_TITLE.get(code.toUpperCase());
+	return title ? `${code} ${title}` : code;
+}
+
 /** Build the right agent for a saved record, with the web's tool set. `hub` is reserved for U7's hub tools. */
-export function agentFor({ record, engine, hub: _hub, store: given }: { record: any; engine?: { model: any; streamFn: any }; hub?: unknown; store?: MemoryChatStore }) {
+export function agentFor({ record, engine, hub: _hub, store: given, unit }: { record: any; engine?: { model: any; streamFn: any }; hub?: unknown; store?: MemoryChatStore; unit?: string | null }) {
 	const kind = kindOf(record);
 	const store = given ?? new MemoryChatStore(record);
 	const chatId = record.id as string;
-	const opts: any = { engine: engine ?? fauxEngine([]), chatId, messages: record.messages ?? [] };
+	const fullUnit = formatUnit(unit);
+	const opts: any = { engine: engine ?? fauxEngine([]), chatId, messages: record.messages ?? [], ...(fullUnit ? { unit: fullUnit } : {}) };
 	const jobStore = { createJob: () => { throw new Error("Jobs are not available on the web."); } } as any;
 	let tools: Record<string, any>;
 	let agent: any;

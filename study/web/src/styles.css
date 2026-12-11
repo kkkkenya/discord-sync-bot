@@ -1309,7 +1309,7 @@ body:has(.focusbar) .donebar { bottom: calc(14px + var(--tabs) + 8px + 10px + 60
 .md-fbd-controls { display: grid; gap: var(--s1) var(--s5); margin-top: var(--s2); }
 @media (min-width: 600px) { .md-fbd-controls { grid-template-columns: 1fr 1fr; } }
 .md-fbd-row { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-s); color: var(--text-2); min-height: 36px; }
-.md-fbd-label { width: 90px; flex: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.md-fbd-label { width: 104px; flex: none; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 .md-fbd-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .md-fbd-row output { width: 64px; flex: none; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .md-fbd-error { padding: var(--s3) var(--s4); border-left: 4px solid var(--bad); background: var(--surface-2); display: grid; gap: var(--s2); margin-bottom: var(--s3); }

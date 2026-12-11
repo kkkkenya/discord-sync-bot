@@ -46,6 +46,10 @@ export function effectivePromptSegments(agent: PromptAgent, _switches: Record<st
 	}));
 }
 
+export function readPromptFile(rel: string): string | null {
+	return Object.hasOwn(files, rel) ? textFor(rel) : null;
+}
+
 export function readPromptOverride(_segmentPath: string): string | null {
 	return null;
 }

@@ -24,7 +24,7 @@ export const SYNC_LIST = [
   'src/agent/teacher-agent.ts', 'src/agent/tools.ts', 'src/agent/tool-execute.ts', 'src/agent/prompt-segments.ts',
   'src/agent/source-documents.ts', 'src/agent/system-prompt.md', 'src/agent/prompts',
   'src/agent/tools/plan.ts', 'src/agent/tools/probe.ts', 'src/agent/tools/practice.ts', 'src/agent/tools/heal.ts',
-  'src/agent/tools/mermaid-plan.ts',
+  'src/agent/tools/mermaid-plan.ts', 'src/agent/tools/figure-spec.ts',
   'src/server/turn-service.ts', 'src/server/pi/ui-stream.ts', 'src/server/pi/call-ids.ts',
   'lib/mechanics',
   // Added by U1: imports the copy needs (pure, no fs).

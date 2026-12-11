@@ -1,15 +1,15 @@
 {
-  "version": "0.10.5",
+  "version": "0.10.6",
   "url": "https://github.com/kkkkenya/crux-desktop/releases/latest/download/Crux-Setup.exe",
-  "notes": "Beam cuts and bending moment diagrams in parts, plus interactive graphs and mechanisms.",
-  "released": "2026-12-10",
+  "notes": "New figures: Mohr's circle, frames, trusses, influence lines, beam deflection, control plots, gas cycles, circuits and three-phase.",
+  "released": "2026-12-11",
   "patch": {
-    "version": "0.10.5",
-    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.5/crux-harness-server-0.10.5.zip",
-    "sha256": "eb5e19964981a9c4e2961c832bd0d89f74d86c41784984cef13da1394125b353",
-    "size": 74208917,
+    "version": "0.10.6",
+    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.6/crux-harness-server-0.10.6.zip",
+    "sha256": "df798f705b9b9af9760be25f11edc0858926963bbf540104dd51f7c248b8dfea",
+    "size": 75086947,
     "shell": "0.10.0",
-    "sig": "NQrvaGqmtiE9Q7dBi8mhhW/dXIfUiQLs0jRXx5jLKUTgpj1rfPQ8UXCTnZGtXDrKGS4COR1lWRE+nBYrZySuBg=="
+    "sig": "tYPmkjf33amr3a8BiJivk6V2jzd2b3c7TDHMJR4QbT0NFQfU9ZEiIWpH1cbQGLRmyXvdllopXDCetRxHwiUpCQ=="
   },
   "installer": {
     "version": "0.10.0",

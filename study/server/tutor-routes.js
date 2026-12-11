@@ -217,7 +217,7 @@ export function makeTutorRoutes({
       const saveNow = () => store.save(user.id, sessionId, { record: bare(chat.record), title: chat.record.title === row.title ? undefined : chat.record.title });
       let accepted;
       const acceptedP = new Promise((resolve) => { accepted = resolve; });
-      const running = T.runTurn({ store: chat, chatId: row.id, input, engine, onEvent: emit, onAccepted: async () => { await saveNow(); accepted(); } });
+      const running = T.runTurn({ store: chat, chatId: row.id, unit: row.unit, input, engine, onEvent: emit, onAccepted: async () => { await saveNow(); accepted(); } });
       // finish: save with the turn id, write evidence, release, then tell the phone it settled
       const finish = running.then(async (out) => {
         let errorText = null;

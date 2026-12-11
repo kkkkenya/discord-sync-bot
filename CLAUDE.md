@@ -20,4 +20,5 @@ Plan and status: fixplan.md (local only, not in git). Read §0–6 and the phase
 - Supabase: service key server-side only; RLS on, no policies.
 - Motion: CSS only (owner override of the global motion-stack rule).
 - Windows: python (not python3); Bash tool is Git Bash; PowerShell 5.1.
+- Code is written by Gemini (`agy -p "$(cat brief)" --model gemini-4-neon-medium`, one build at a time; low for one-line fixes), every change however small. Claude writes the failing tests and the brief, then reviews the diff and runs the checks (owner, 2026-12-10).
 - Commits: `area(phase): what`, e.g. pc(b2): …, crux(c4): …. Work on main.

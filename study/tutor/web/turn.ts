@@ -24,6 +24,7 @@ export interface TurnSource { name: string; text: string }
 export interface RunTurnArgs {
 	store: MemoryChatStore;
 	chatId: string;
+	unit?: string | null;
 	input: unknown;
 	engine: { model: any; streamFn: any; lastError?: () => string | null };
 	maxCalls?: number;
@@ -87,7 +88,7 @@ function persistTurn(store: MemoryChatStore, chatId: string, baseCount: number, 
 	return stamped;
 }
 
-export async function runTurn({ store, chatId, input, engine, maxCalls = 6, deadlineMs = 270_000, onEvent, onAccepted }: RunTurnArgs): Promise<{ status: "done" | "stopped" | "error"; calls: number }> {
+export async function runTurn({ store, chatId, unit, input, engine, maxCalls = 6, deadlineMs = 270_000, onEvent, onAccepted }: RunTurnArgs): Promise<{ status: "done" | "stopped" | "error"; calls: number }> {
 	const record = store.getChat(chatId);
 	if (!record) throw new TurnInputError("Unknown session");
 	// 1. the input as record appends: a bad one throws TurnInputError before anything is saved
@@ -122,7 +123,7 @@ export async function runTurn({ store, chatId, input, engine, maxCalls = 6, dead
 			return engine.streamFn(model, context, options);
 		},
 	};
-	const built = agentFor({ record: { ...store.record, messages: agentMessages }, engine: guarded, store });
+	const built = agentFor({ unit, record: { ...store.record, messages: agentMessages }, engine: guarded, store });
 	agent = built.agent;
 	const segment = sourcesSegment((store.record as any).sources);
 	const head = agent.state.messages[0];

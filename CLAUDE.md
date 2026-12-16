@@ -12,6 +12,7 @@ Plan and status: fixplan.md (local only, not in git). Read §0–6 and the phase
 - Announcement DMs (3 daily batches): node pc/announce/send.js <name> [--dry-run], or the dashboard
 - Community tests: cd community && npm test
 - Logs: pc/data/logs/, community/data/logs/ (restarts.log for restarts)
+- How files are sorted into Discord (sources, unit detection, posts, shelves, #to-sort): pc/FILE-SORTING.md. Read it before changing pc/src/uploader/.
 
 ## Rules
 - Public repo: never commit .env*, data/, logs, keys, fixplan.md. Check git diff --cached before committing.
@@ -20,5 +21,5 @@ Plan and status: fixplan.md (local only, not in git). Read §0–6 and the phase
 - Supabase: service key server-side only; RLS on, no policies.
 - Motion: CSS only (owner override of the global motion-stack rule).
 - Windows: python (not python3); Bash tool is Git Bash; PowerShell 5.1.
-- Code is written by Gemini (`agy -p "$(cat brief)" --model gemini-4-neon-medium`, one build at a time; low for one-line fixes), every change however small. Claude writes the failing tests and the brief, then reviews the diff and runs the checks (owner, 2026-12-10).
+- Code is written by Gemini (`agy -p "$(cat brief)" --model "$(bash <notes>/pick-model.sh)"`, one build at a time: it picks low/medium/high from `agy usage` and the clock, ignoring the 5-hour limit at night 23:00-07:00), every change however small. Claude writes the failing tests and the brief, then reviews the diff and runs the checks (owner, 2026-12-10).
 - Commits: `area(phase): what`, e.g. pc(b2): …, crux(c4): …. Work on main.

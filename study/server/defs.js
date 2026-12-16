@@ -85,3 +85,15 @@ export const PUBLIC_ROOMS = [
 // The intake and study plan (fixplan-j U5, server/intake.js): the owner pays for these calls, so they are not part of
 // the daily AI allowance. `perDay` plans a student may make in a Nairobi day; `maxFollowUps` questions after the eight.
 export const INTAKE = { perDay: 3, maxFollowUps: 3, callsPerDay: 9 };
+
+// Topic finder (server/topic-finder.js): short forms expanded before matching, and how many hub files to offer (matches
+// MAX_HUB_PICK in web/src/study/files.js).
+export const TOPIC_SHORT = {
+  ibp: 'integration by parts',
+  fbd: 'free body diagram',
+  sfd: 'shear force diagram',
+  bmd: 'bending moment diagram',
+  ode: 'ordinary differential equations',
+  pde: 'partial differential equations',
+};
+export const FINDER_FILES = 5;

@@ -9,7 +9,7 @@ const MAX_SIDE = 1800; // px: sharp enough for small print and subscripts, small
 export async function renderPdfPages(buf, { maxPages = MAX_PAGES, maxSide = MAX_SIDE } = {}) {
   // loaded only when a page is drawn: Vercel never takes this path and need not load the native canvas
   const { createCanvas } = await import('@napi-rs/canvas');
-  const pdfjs = await import('pdfjs-dist/legacy/build/pdf.mjs');
+  const pdfjs = await import('./pdfjs.js');
   const doc = await pdfjs.getDocument({ data: new Uint8Array(buf), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
   const pages = [];
   try {

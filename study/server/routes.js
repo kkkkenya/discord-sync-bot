@@ -29,7 +29,8 @@ import { downloadLink } from './downloads.js';
 import { requestScope } from './store.js';
 import { KITS, KIT_FOR, makeKitFor } from './kit.js';
 import { focusCounts, setFocus } from './focus.js';
-import { classHints, classList, confirmHint, listOf, offerList, shareHint } from './shared.js';
+import { allClassLists, classHints, classList, confirmHint, listOf, offerList, shareHint } from './shared.js';
+import { findMaterial, topicOf } from './topic-finder.js';
 import { newMaterial } from './inbox.js';
 import { makeGuideFor } from './guide.js';
 import { contributors, finishUpload, myUploads, postedDays, startUpload, unitPapers } from './hub-uploads.js';
@@ -174,6 +175,45 @@ const routes = {
   },
   // The Hub files page: every hub file whose name or unit code has all the typed words, grouped by unit.
   'GET /api/hubfiles': (q) => searchFiles(q.get('q')),
+  // The topic finder (no AI): turns a plain topic query into matching units and hub files before a study session starts.
+  'GET /api/find': async (q) => {
+    const raw = String(q?.get?.('q') || '').slice(0, 200);
+    const topic = topicOf(raw);
+    if (!topic) return { units: [], files: [] };
+    const topicLists = await allClassLists();
+    const first = findMaterial(raw, { units: ALL_UNITS, topicLists, files: [] }, { maxUnits: 8 });
+    const nameHits = await searchFiles(topic).catch(() => ({ units: [] }));
+    const canonical = new Map(ALL_UNITS.flatMap((u) => u.codes.map((c) => [c, u.code])));
+    const unitCodes = [];
+    const addCode = (c) => {
+      const code = canonical.get(c) || c;
+      if (code && !unitCodes.includes(code) && unitCodes.length < 8) unitCodes.push(code);
+    };
+    for (const u of first.units) addCode(u.code);
+    for (const g of nameHits.units || []) addCode(g.unit);
+    await ensureLibrary(unitCodes);
+    const lists = await Promise.all(unitCodes.map((c) => filesFor(c).catch(() => ({ files: [] }))));
+    const files = [];
+    const seen = new Set();
+    unitCodes.forEach((code, idx) => {
+      const hubFiles = lists[idx]?.files || [];
+      for (const f of hubFiles) {
+        if (seen.has(f.id)) continue;
+        seen.add(f.id);
+        const e = library.files[f.id];
+        files.push({ id: f.id, name: f.name, unit: f.unit || code, pages: e?.pages || 0, text: e?.text || '', pageStarts: e?.pageStarts });
+      }
+      if (!hubFiles.length) {
+        const codes = ALL_UNITS.find((u) => u.code === code)?.codes || [code];
+        for (const [id, e] of Object.entries(library.files)) {
+          if (seen.has(id) || e.local || !codes.includes(e.unit)) continue;
+          seen.add(id);
+          files.push({ id, name: e.name, unit: e.unit || code, pages: e.pages || 0, text: e.text || '', pageStarts: e.pageStarts });
+        }
+      }
+    });
+    return findMaterial(raw, { units: ALL_UNITS, topicLists, files });
+  },
   // A unit's server files merged with the ingested context-library cache (sync status + extracted text).
   'GET /api/library': async (q) => {
     const unit = q.get('unit');
@@ -182,7 +222,7 @@ const routes = {
     const files = [...hub, ...localFiles(unit)];
     const merged = files.map((f) => {
       const e = library.files[f.id];
-      return { id: f.id, name: f.name, paper: f.paper, url: f.url, synced: Boolean(e), chars: e?.text?.length || 0, pages: e?.pages || 0, text: q.get('lite') ? '' : e?.text || '', local: Boolean(e?.local) }; // lite: names only (the rooms paper picker)
+      return { id: f.id, name: f.name, paper: f.paper, url: f.url, synced: Boolean(e), status: e?.status || null, chars: e?.text?.length || 0, pages: e?.pages || 0, text: q.get('lite') ? '' : e?.text || '', local: Boolean(e?.local) }; // lite: names only (the rooms paper picker)
     });
     return { note, files: merged };
   },

@@ -17,6 +17,10 @@ const BARE = /(?<=(?:^|[.?!:;)\]}\d]|\b[A-Z]{1,12})\s*)(\d{1,2})\s*[.)]\s+(?=[A-
 // Looser: "1." after any word, for papers whose questions end without a full stop ("(c) Notch sensitivity 2. Name…").
 // Used only when it finds more questions than BARE: the 1, 2, 3 sequence keeps stray numbers out.
 const LOOSE = /(?<=(?:^|\S)\s+|^)(\d{1,2})\s*[.)]\s+(?=[A-Z])/g;
+// Number directly followed by a bracketed part: "1(i)", "2(a)", "3(b)". The part stays in the question text.
+const PART = /(?<=^|\s)(\d{1,2})\s*(?=\((?:[a-z]|[ivx]{1,4})\)\s+[A-Z])/g;
+const PREAMBLE = /university|examinations|instructions|answer (all|any|question)|constants may be useful|time\s*:/i;
+const Q_VERB = /\b(define|state|find|calculate|derive|explain|show|determine|discuss|describe|prove|evaluate|solve)\b/i;
 const MAX_TEXT = 8000; // one question's text; a longer one is cut at its last full sentence
 const cap = (t) => {
   if (t.length <= MAX_TEXT) return t;
@@ -52,6 +56,7 @@ function byMarks(src) {
     const text = cap(src.slice(from, m.index).trim());
     const offset = from;
     from = m.index + m[0].length;
+    if (!out.length && PREAMBLE.test(text) && !Q_VERB.test(text)) continue;
     const key = text.replace(/\s+/g, '').toLowerCase(); // extracted text spaces words unevenly ("D etermine")
     if (seen.has(key)) continue;
     seen.add(key);
@@ -77,6 +82,8 @@ export function parseQuestions(text) {
     if (bare.length > qs.length) qs = bare;
     const loose = numbered(src, LOOSE, (m) => Number(m[1]), false);
     if (loose.length > qs.length) qs = loose;
+    const part = numbered(src, PART, (m) => Number(m[1]), false);
+    if (part.length > qs.length) qs = part;
     const marked = qs.length < 2 ? byMarks(src) : [];
     if (marked.length > 1) qs = marked;
   }

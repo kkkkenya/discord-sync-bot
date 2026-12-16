@@ -4,12 +4,15 @@ import { Icon } from '../icons.jsx';
 import { photoData } from '../media.js';
 import Sheet from '../Sheet.jsx';
 import { SessionPane } from '../session/Session.jsx';
+import { anyFinePointer, enterSends } from '../session/composer.js';
 import { createSession, deleteSession, listSessions, renameSession, tutorCall } from '../session/api.js';
 import { nextPlanStep } from '../StudyPlan.jsx';
 import { kindOf, readFile } from './add-files.js';
 import { pickHint } from './hints.js';
 import { sortList, MAX_HUB_PICK } from './files.js';
 import HubPicker from './HubPicker.jsx';
+import FinderCard from './FinderCard.jsx';
+import { finderCopy } from './finder.js';
 import SharePrompt from './SharePrompt.jsx';
 import { shouldPrompt, snoozeUntil } from './share-prompt.js';
 import { api } from '../api.js';
@@ -26,7 +29,6 @@ const SORTS = [
   { id: 'type', label: 'Type', by: 'type', dir: 'asc' },
 ];
 const FILTERS = [['all', 'All'], ['teach', 'Teaching'], ['practice', 'Practice']];
-const fine = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 const calm = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 const remember = (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } };
 let shownThisSession = false; // the share prompt shows at most once until the page is reloaded
@@ -229,6 +231,8 @@ export default function Study({ s, unit, id, go }) {
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
   const [share, setShare] = useState(null); // credits { count, goal, premium } while the share prompt is up
+  const [found, setFound] = useState(null); // { result, copy, query } while the topic-finder card is up
+  const lookedUpRef = useRef('');
 
   // the app keeps pages it has left (hidden); a hidden copy draws nothing
   useLayoutEffect(() => {
@@ -267,6 +271,7 @@ export default function Study({ s, unit, id, go }) {
   const reading = items.some((i) => i.state === 'reading');
   const addFiles = async (picked) => {
     setErr('');
+    setFound(null);
     const files = [...(picked || [])];
     let added = 0;
     for (const f of files) {
@@ -296,29 +301,55 @@ export default function Study({ s, unit, id, go }) {
   const snooze = () => { remember(SNOOZE_KEY, String(snoozeUntil(Date.now()))); setShare(null); };
   const take = (e) => { addFiles(e.target.files); e.target.value = ''; };
   const closeHub = () => { setHub(false); setTimeout(() => plusRef.current?.focus(), 0); }; // the + menu that opened it is gone, so focus goes back to its button
+  const toHubItems = (picked) => picked.slice(0, MAX_HUB_PICK).map((f) => ({ key: `hub-${f.id}`, name: f.name, kind: kindOf({ name: f.name }), state: 'ready', fileId: f.id, file: f }));
   const addHub = (picked) => {
     closeHub();
-    setItems((cur) => [...cur.filter((i) => !i.fileId), ...picked.slice(0, MAX_HUB_PICK).map((f) => ({ key: `hub-${f.id}`, name: f.name, kind: kindOf({ name: f.name }), state: 'ready', fileId: f.id, file: f }))]);
+    setFound(null);
+    setItems((cur) => [...cur.filter((i) => !i.fileId), ...toHubItems(picked)]);
   };
 
-  const submit = async () => {
+  const submit = async ({ picked, skipFind = false } = {}) => {
     const text = draft.trim();
     if (!text || busy || reading) return;
     if (!navigator.onLine) { setErr("Couldn't reach Crux. Check your connection and try again."); return; }
+    const activeItems = picked ?? items;
+    if (!skipFind && activeItems.length === 0 && lookedUpRef.current !== text) {
+      setBusy(true); setErr('');
+      lookedUpRef.current = text;
+      let res = null;
+      try { res = await api('GET', `find?q=${encodeURIComponent(text.slice(0, 200))}`); } catch { /* failed lookup never blocks */ }
+      const copy = res ? finderCopy(res) : null;
+      if (copy) {
+        setFound({ result: res, copy, query: text });
+        setBusy(false);
+        return;
+      }
+      setBusy(false);
+    }
+    setFound(null);
     setBusy(true); setErr('');
     try {
-      const sources = items.map((i) => (i.fileId ? { type: 'hub', fileId: i.fileId } : { type: 'file', name: i.name, text: i.text }));
+      const sources = activeItems.map((i) => (i.fileId ? { type: 'hub', fileId: i.fileId } : { type: 'file', name: i.name, text: i.text }));
       const newId = await createSession({ kind: mode, title: text.slice(0, 60), unit, sources });
       firstRef.current = { id: newId, text };
-      setAttached({ id: newId, names: items.map((i) => i.name) });
-      setDraft(''); setItems([]);
+      setAttached({ id: newId, names: activeItems.map((i) => i.name) });
+      setDraft(''); setItems([]); lookedUpRef.current = '';
       go(href('session', newId));
       reload();
     } catch (e) { setErr(e.message); }
     setBusy(false);
   };
 
-  const fresh = () => { setDraft(''); setItems([]); setErr(''); setSheet(false); go(href('study')); setTimeout(() => input.current?.focus(), 50); };
+  const addFromFinder = (picked) => {
+    const next = [...items.filter((i) => !i.fileId), ...toHubItems(picked)];
+    setItems(next);
+    setFound(null);
+    submit({ picked: next, skipFind: true });
+  };
+  const skipFinder = () => { setFound(null); submit({ skipFind: true }); };
+  const dismissFinder = useCallback(() => { setFound(null); setTimeout(() => input.current?.focus(), 0); }, []);
+
+  const fresh = () => { setDraft(''); setItems([]); setErr(''); setFound(null); lookedUpRef.current = ''; setSheet(false); go(href('study')); setTimeout(() => input.current?.focus(), 50); };
   const showAll = () => { if (panel) searchRef.current?.focus(); else setSheet(true); };
   const onFirstSent = useCallback(() => { firstRef.current = null; }, []);
   const first = id && firstRef.current?.id === id ? firstRef.current : null;
@@ -403,6 +434,7 @@ export default function Study({ s, unit, id, go }) {
                   </div>
                 </div>
                 {share && <SharePrompt credits={share} onLater={snooze} onClose={() => setShare(null)} />}
+                {found && <FinderCard key={found.query} result={found.result} copy={found.copy} units={units} busy={busy} onAdd={addFromFinder} onSkip={skipFinder} onDismiss={dismissFinder} />}
                 <footer className="st-dock glass">
                   {items.length > 0 && <ul className="st-chips" aria-label="Added files">{items.map((i) => <Chip key={i.key} item={i} onRemove={() => setItems((cur) => cur.filter((x) => x.key !== i.key))} />)}</ul>}
                   {err && <p className="sess-error" role="alert"><span>{err}</span></p>}
@@ -411,8 +443,14 @@ export default function Study({ s, unit, id, go }) {
                     <label className="visually-hidden" htmlFor={inputId}>What do you want to learn?</label>
                     <textarea
                       id={inputId} data-new-input ref={input} rows={1} value={draft} placeholder="What do you want to learn?"
-                      onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
-                      onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && fine()) { e.preventDefault(); submit(); } }}
+                      onChange={(e) => {
+                        const v = e.target.value;
+                        setDraft(v);
+                        if (found && v.trim() !== found.query) setFound(null);
+                        e.target.style.height = 'auto';
+                        e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`;
+                      }}
+                      onKeyDown={(e) => { if (enterSends(e.nativeEvent ?? e, { anyFine: anyFinePointer() })) { e.preventDefault(); submit(); } }}
                     />
                     <div className="segmented small st-mode" role="radiogroup" aria-label="How to study">
                       {[['teach', 'Teach'], ['practice', 'Practice']].map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={mode === k} onClick={() => setMode(k)}>{label}</button>)}

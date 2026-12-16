@@ -10,5 +10,6 @@ export const HINTS = [
   'Hint: pick files from the Hub to learn straight from your unit’s material',
   'Hint: if the tutor goes too fast, say so and it will slow down',
   'Hint: pick Teach to learn a topic, or Practice to test yourself',
+  'Hint: no unit code needed. Say a topic, like "integration by parts", and Crux finds the unit and its files',
 ];
 export const pickHint = (n) => HINTS[((n % HINTS.length) + HINTS.length) % HINTS.length];

@@ -64,6 +64,7 @@ const typeset = (tex, display) => {
 const MARK = (n) => `${n}`;
 
 // Markdown with raw HTML turned into text and only safe links
+const CALLOUT = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*\n|[ \t]*$)/i;
 const md = new Marked({ gfm: true, breaks: false });
 md.use({
   renderer: {
@@ -74,6 +75,15 @@ md.use({
       return /^(https?:|mailto:|#)/i.test(href || '')
         ? `<a href="${esc(href)}"${title ? ` title="${esc(title)}"` : ''} target="_blank" rel="noopener noreferrer">${inner}</a>`
         : inner;
+    },
+    blockquote({ text }) {
+      const m = CALLOUT.exec(text || '');
+      if (!m) return false;
+      const kind = m[1].toLowerCase();
+      const title = `${kind[0].toUpperCase()}${kind.slice(1)}`;
+      const rest = text.slice(m[0].length);
+      const body = rest.trim() ? md.parse(rest) : '';
+      return `<div class="md-callout md-callout-${kind}" role="note"><p class="md-callout-title">${title}</p>${body}</div>\n`;
     },
     code: ({ text, lang, raw }) => {
       const l = (lang || '').trim().split(/\s+/)[0].toLowerCase();

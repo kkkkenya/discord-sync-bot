@@ -11,10 +11,22 @@ const memory = { units: new Map(), questions: new Map() }; // local runs and tes
 const MIN_TOPICS = 3; // a list this short isn't worth sharing yet
 
 // ---- topic lists: crux_unit_kb (one row per unit) ----
+let allListsCache = null; // { at, map }
+const ALL_LISTS_TTL = 10 * 60 * 1000;
+
 export async function classList(unit) {
   if (!remote()) return memory.units.get(unit) || null;
   const [row] = await db.select('crux_unit_kb', `unit_code=eq.${enc(unit)}&select=topics,updated_at`);
   return row ? { topics: row.topics, at: row.updated_at } : null;
+}
+
+export async function allClassLists() {
+  if (!remote()) return Object.fromEntries([...memory.units.entries()].map(([u, v]) => [u, v.topics || []]));
+  if (allListsCache && Date.now() - allListsCache.at < ALL_LISTS_TTL) return allListsCache.map;
+  const rows = await db.select('crux_unit_kb', 'select=unit_code,topics').catch(() => []);
+  const map = Object.fromEntries((rows || []).map((r) => [r.unit_code, r.topics || []]));
+  allListsCache = { at: Date.now(), map };
+  return map;
 }
 
 // a student's list for a unit, in outline order: [{ name, subtopics: [names] }]
@@ -32,7 +44,10 @@ export async function offerList(unit, topics, userId, { force = false } = {}) {
   if (have && !force) return have;
   const at = new Date().toISOString();
   if (!remote()) memory.units.set(unit, { topics, at });
-  else await db.upsert('crux_unit_kb', [{ unit_code: unit, topics, updated_by: userId, updated_at: at }], 'unit_code');
+  else {
+    await db.upsert('crux_unit_kb', [{ unit_code: unit, topics, updated_by: userId, updated_at: at }], 'unit_code');
+    allListsCache = null;
+  }
   return { topics, at };
 }
 
@@ -90,7 +105,7 @@ export async function flagSolution(unit, text) {
 
 export const usesOldTable = () => oldTable;
 
-export const resetSharedForTests = () => { memory.units.clear(); memory.questions.clear(); oldTable = false; };
+export const resetSharedForTests = () => { memory.units.clear(); memory.questions.clear(); oldTable = false; allListsCache = null; };
 
 // ---- sheets: crux_kit_kb (ladders and recipes per unit, kind, stage and topic) ----
 // Trap sheets are never shared: they carry the student's own recurring mistakes.

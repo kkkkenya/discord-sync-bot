@@ -3,7 +3,7 @@
 // Never throws: an unreadable or scanned file comes back with empty text.
 import JSZip from 'jszip';
 import mammoth from 'mammoth';
-import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs';
+import { getDocument } from './pdfjs.js';
 import { sectionsOf } from './sections.js';
 
 const MAX_TEXT = 50000; // ~12k tokens per file is plenty for grounding; keeps the cache small
@@ -76,8 +76,9 @@ export async function extract(buf, name, { max = MAX_TEXT } = {}) {
       return { pages: slides.length, ...joinPages(pages, max) };
     }
     if (['txt', 'md', 'csv'].includes(ext)) return { pages: 0, text: squash(buf.toString('utf8').slice(0, max * 2)).slice(0, max) };
-  } catch {
+  } catch (e) {
     // scanned, encrypted or broken files fall through to empty text
+    console.warn(`extract failed (${name}): ${e?.message || e}`);
   }
   return { pages: 0, text: '' };
 }

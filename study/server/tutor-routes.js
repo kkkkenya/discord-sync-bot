@@ -189,7 +189,8 @@ export function makeTutorRoutes({
   async function turn(user, body) {
     const { sessionId, turnId, input } = body || {};
     if (typeof sessionId !== 'string' || typeof turnId !== 'string' || !turnId || turnId.length > 80 || !input || typeof input !== 'object') return fail('That request was not complete.', 400);
-    if (!((await allowance.left(user)) > 0)) return dailyLimit(user);
+    const leftBefore = await allowance.left(user);
+    if (leftBefore !== null && !(leftBefore > 0)) return dailyLimit(user);
     if (!(await store.claim(user.id, sessionId, turnId))) {
       return (await store.get(user.id, sessionId)) ? fail('This session is still working on your last message.', 409, { code: 'turn_running' }) : fail('That session was not found.', 404);
     }
@@ -231,8 +232,8 @@ export function makeTutorRoutes({
         }
         await release();
         if (errorText) emit({ type: 'error', errorText });
-        const left = await allowance.left(user).catch(() => null);
-        if (left !== null) emit({ type: 'allowance', left });
+        const left = await allowance.left(user).catch(() => undefined);
+        if (left !== undefined) emit({ type: 'allowance', left });
         emit({ type: 'turn-settled' });
         emit('[DONE]');
         ended = true;
@@ -312,7 +313,7 @@ export function makeTutorRoutes({
       if (head === 'read' && method === 'POST') return await read(user, body);
       if (head === 'allowance' && method === 'GET') {
         const left = await allowance.left(user);
-        return json({ answers: Math.max(0, perDay(user) - left), perDay: perDay(user), left });
+        return json({ answers: left === null ? 0 : Math.max(0, perDay(user) - left), perDay: perDay(user), left });
       }
       return fail('No such endpoint.', 404);
     } catch (e) {

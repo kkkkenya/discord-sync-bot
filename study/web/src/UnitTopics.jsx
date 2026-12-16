@@ -2,13 +2,14 @@ import { useEffect, useState } from 'react';
 import { api } from './api.js';
 import { Icon } from './icons.jsx';
 import Learn from './Learn.jsx';
+import { picksLegend, topicChip } from './topic-chip.js';
 
 const AUDITS = [{ id: 'solid', label: 'Solid' }, { id: 'shaky', label: 'Shaky' }, { id: 'stuck', label: 'Stuck' }, { id: 'untested', label: 'Untested' }];
-const MASTERY = { green: ['good', 'Strong'], amber: ['warn', 'Getting there'], red: ['bad', 'Weak'] };
 
 // Suggested names, ticked by default; nothing is saved until "Add".
 function Picks({ items, onAdd, onCancel, busy }) {
   const [on, setOn] = useState(() => new Set(items.map((x) => x.name)));
+  const legend = picksLegend(items);
   return (
     <div className="card">
       <fieldset className="checks">
@@ -20,6 +21,7 @@ function Picks({ items, onAdd, onCancel, busy }) {
           </label>
         ))}
       </fieldset>
+      {legend && <p className="row-sub">{legend}</p>}
       <div className="actions">
         <button className="btn" onClick={onCancel}>Cancel</button>
         <button className="btn primary" disabled={busy || !on.size} onClick={() => onAdd([...on])}>Add {on.size}</button>
@@ -34,7 +36,7 @@ function Topic({ t, s, refresh, go, unit, onProblem }) {
   const [picks, setPicks] = useState(null);
   const [busy, setBusy] = useState(false);
   const subs = s.data.subtopics.filter((x) => x.topicId === t.id).sort((a, b) => (a.order || 0) - (b.order || 0));
-  const m = MASTERY[s.mastery?.[t.id]?.status];
+  const m = topicChip(s.mastery?.[t.id]);
   const rated = subs.filter((x) => x.audit && x.audit !== 'untested').length;
   const run = async (fn) => { setBusy(true); try { await fn(); } catch (e) { onProblem(e.message); } setBusy(false); };
   const rate = (id, audit) => run(async () => { await api('POST', 'subtopics/audit', { ratings: { [id]: audit } }); await refresh(); });
@@ -45,7 +47,7 @@ function Topic({ t, s, refresh, go, unit, onProblem }) {
     <div className="topic">
       <button className="list-row" aria-expanded={open} onClick={() => setOpen(!open)}>
         <span className="row-main"><span>{t.name}</span><span className="row-sub">{subs.length ? `${rated} of ${subs.length} rated` : 'No sub-topics yet'}</span></span>
-        {m && <span className={`chip ${m[0]}`}>{m[1]}</span>}
+        {m && <span className={m[0] ? `chip ${m[0]}` : 'chip'}>{m[1]}</span>}
         <span className={`chev${open ? ' open' : ''}`}><Icon name="chevron" /></span>
       </button>
       {open && (
@@ -67,8 +69,7 @@ function Topic({ t, s, refresh, go, unit, onProblem }) {
             <button type="button" className="btn" disabled={busy || !s.ai} onClick={suggest}>{busy && picks === null ? 'Thinking…' : 'Suggest'}</button>
           </form>
           {picks?.length === 0 && <p className="row-sub">No new suggestions. Add them by hand.</p>}
-          {picks?.length > 0 && noOutline && <p className="notice" role="status">No course outline for {unit} on the hub yet. These come from past papers first; the ones marked expected are what a course like this usually covers. Add the outline to the hub and suggest again for the exact list.</p>}
-      {picks?.length > 0 && <Picks items={picks} busy={busy} onAdd={addNames} onCancel={() => setPicks(null)} />}
+          {picks?.length > 0 && <Picks items={picks} busy={busy} onAdd={addNames} onCancel={() => setPicks(null)} />}
           <button className="btn plain" onClick={() => go('learn', { unit, topic: t.name })}>Study this topic</button>
         </div>
       )}
@@ -112,6 +113,7 @@ export default function UnitTopics(props) {
           <button className="btn primary" onClick={suggest} disabled={busy || !s.ai}>{busy ? 'Reading…' : 'Suggest topics'}</button>
         </div>
       )}
+      {picks?.length > 0 && noOutline && <p className="notice" role="status">No course outline for {unit} on the hub yet. These come from past papers first; the ones marked expected are what a course like this usually covers. Add the outline to the hub and suggest again for the exact list.</p>}
       {picks?.length > 0 && <Picks items={picks} busy={busy} onAdd={addTopics} onCancel={() => setPicks(null)} />}
       {topics.length > 0 && (
         <div className="list">

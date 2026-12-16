@@ -2,8 +2,7 @@ import { useEffect, useState } from 'react';
 import { api, prepareUnit } from './api.js';
 import AddToHub from './AddToHub.jsx';
 import OpenAt from './OpenAt.jsx';
-
-const status = (f) => (f.chars > 0 ? ['good', 'Read'] : f.synced ? ['warn', 'No text'] : [null, 'Not read']);
+import { canView, fileStatus, readableLine } from './file-status.js';
 
 // The unit's files from the hub: what Crux has read, a link to each in Discord, and Prepare to read the rest.
 export default function UnitNotes(props) {
@@ -58,7 +57,7 @@ export default function UnitNotes(props) {
       {problem && <p className="notice bad" role="alert">{problem}</p>}
       <div className="card">
         <div className="card-head">
-          <span className="row-main"><h2>Hub files</h2><span className="row-sub">{lib ? `${files.length - unread} of ${files.length} read` : 'Loading…'}{dl?.limit ? ` · ${Math.max(0, dl.limit - dl.used)} download${dl.limit - dl.used === 1 ? '' : 's'} left today` : ''}</span></span>
+          <span className="row-main"><h2>Hub files</h2><span className="row-sub">{lib ? readableLine(files) : 'Loading…'}{dl?.limit ? ` · ${Math.max(0, dl.limit - dl.used)} download${dl.limit - dl.used === 1 ? '' : 's'} left today` : ''}</span></span>
           <button className="btn primary" onClick={prepare} disabled={busy || !lib || !files.length}>{busy ? (progress ? `${progress.done} of ${progress.total} read` : 'Reading…') : unread ? 'Prepare' : 'Check again'}</button>
         </div>
         {busy && <div className="progress" aria-hidden="true"><span style={{ width: `${progress ? (100 * progress.done) / progress.total : 5}%` }} /></div>}
@@ -69,13 +68,13 @@ export default function UnitNotes(props) {
       {files.length > 0 && (
         <div className="list">
           {files.map((f) => {
-            const [tone, label] = status(f);
+            const { tone, label } = fileStatus(f);
             return (
               <div key={f.id} className="list-row">
                 <span className="row-main"><span className="filename">{f.name}</span><span className="row-sub">{f.paper ? 'Paper' : 'Notes'}{f.pages ? ` · ${f.pages} pages` : ''}</span></span>
                 <span className={`chip ${tone || ''}`}>{label}</span>
                 {f.url && <a className="btn" href={f.url} target="_blank" rel="noreferrer">Open in Discord</a>}
-                <OpenAt fileId={f.id} label="Open" />
+                {canView(f.name) && <OpenAt fileId={f.id} label="Open" />}
                 {f.url && /^\d+$/.test(f.id) && <button className="btn plain" onClick={() => download(f)}>Download</button>}
               </div>
             );

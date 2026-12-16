@@ -49,7 +49,7 @@ export const PLANS = {
   basic: { models: ENTRY, fallback: FIRST, effort: 'low', perDay: 15 },
   premium: { models: [...ENTRY, 'glm-5.3-flash'], fallback: FIRST, effort: 'medium', perDay: 40 },
   vvip: { models: Object.keys(MODELS), fallback: FIRST, effort: null, perDay: 80, cheap: 'claude-haiku-5-5' },
-  owner: { models: Object.keys(MODELS), fallback: FIRST, effort: null, perDay: 100000, cheap: 'claude-haiku-5-5' },
+  owner: { models: Object.keys(MODELS), fallback: FIRST, effort: null, perDay: 100000, unlimited: true, cheap: 'claude-haiku-5-5' },
 };
 // `cheap` = where background calls go (figure maker, PDF reader, compaction); a plan without it uses its fallback.
 /** Pure: the model a plan runs in place of a paused one: its fallback, else its first live model. */
@@ -122,6 +122,7 @@ export const giveBackBackground = (who, { store = db, now = () => Date.now() } =
 export async function answersLeft(who, { store = db, now = () => Date.now() } = {}) {
   const plan = PLANS[who.tier];
   if (!plan) return 0;
+  if (plan.unlimited) return null;
   const usage = await usageRow(store, who.id, nairobiDay(new Date(now())));
   return Math.max(0, plan.perDay - usage.answers);
 }

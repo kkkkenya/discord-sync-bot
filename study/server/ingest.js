@@ -160,7 +160,18 @@ export async function messageFor(channelId, messageId) {
   const r = await fetch(`https://discord.com/api/v10/channels/${channelId}/messages/${messageId}`, {
     headers: { Authorization: `Bot ${process.env.DISCORD_TOKEN}` },
   });
-  if (!r.ok) throw new Error(`Discord message ${r.status}`);
+  if (!r.ok) {
+    const err = new Error(`Discord message ${r.status}`);
+    if (r.status === 429) {
+      const body = await r.json().catch(() => null);
+      const sec = Number(body?.retry_after);
+      err.retryable = true;
+      err.retryAfterMs = Number.isFinite(sec) && sec > 0 ? Math.round(sec * 1000) : 5000;
+    } else if (r.status >= 500) {
+      err.retryable = true;
+    }
+    throw err;
+  }
   return r.json();
 }
 
@@ -185,13 +196,16 @@ async function ocrAllowed() {
   return (await db.rpc('crux_bump', { p_user: 'global', p_day: day, p_kind: 'ocr', p_limit: OCR_PER_DAY })) !== null;
 }
 
-// A file still to read: never read, waiting for OCR, a scan read before OCR existed, failed more than a day ago, or
-// read before page numbers were kept (PDFs and slides are read again once, so "Learn a topic" can cite pages), or a
-// book read before its section headings were (read again once, so a topic opens at its section).
-export const needsReading = (f, e = library.files[f.id]) => !e || ['new', 'queued'].includes(e.status) || (!e.status && !e.text)
+// A file still to read: never read, waiting for OCR, a scan read before OCR existed, rate-limited >2 min ago,
+// failed >1 day ago, a PDF saved with no text and no pages (broken worker), read before page numbers were kept
+// (PDFs and slides are read again once, so "Learn a topic" can cite pages), or a book read before its section
+// headings were (read again once, so a topic opens at its section).
+export const needsReading = (f, e = library.files[f.id]) => Boolean(!e || ['new', 'queued'].includes(e.status) || (!e.status && !e.text)
+  || (e.status === 'retry' && Date.now() - Date.parse(e.at || 0) > 2 * 60e3)
   || (e.status === 'error' && Date.now() - Date.parse(e.at || 0) > 864e5)
+  || (e.status === 'done' && e.method === 'none' && !e.text && !e.pages && /\.pdf$/i.test(f.name))
   || (e.text && !e.pageStarts && e.method !== 'ocr' && /\.(pdf|pptx)$/i.test(f.name))
-  || (e.text && !e.paper && !e.sections && !noSections && e.method === 'pdf' && e.pages > MAX_TEXT_PAGES);
+  || (e.text && !e.paper && !e.sections && !noSections && e.method === 'pdf' && e.pages > MAX_TEXT_PAGES));
 const MAX_TEXT_PAGES = 60; // a PDF longer than this has pages past the text kept
 
 // Ingest one file record (from library.js filesFor) into the library. Returns { id, name, chars, cached, error }.
@@ -199,20 +213,21 @@ const MAX_TEXT_PAGES = 60; // a PDF longer than this has pages past the text kep
 export async function ingestFile(f, unitCode) {
   const existing = library.files[f.id];
   if (!needsReading(f, existing)) return { id: f.id, name: f.name, chars: existing.text?.length || 0, cached: true };
-  const failed = async (error) => {
+  const failed = async (error, retryable = false) => {
     if (existing?.text) return { id: f.id, name: f.name, chars: existing.text.length, error }; // keep what was read before
-    await saveEntry(f.id, { unit: unitCode, name: f.name, kind: f.kind, paper: f.paper, pages: 0, at: new Date().toISOString(), chars: 0, text: '', status: 'error' }, 'none', error);
+    const status = retryable ? 'retry' : 'error';
+    await saveEntry(f.id, { unit: unitCode, name: f.name, kind: f.kind, paper: f.paper, pages: 0, at: new Date().toISOString(), chars: 0, text: '', status, method: 'none' }, 'none', error);
     return { id: f.id, name: f.name, error };
   };
   let att;
   try {
     att = attachmentOf(await messageFor(f.channel_id, f.message_id), f.name);
   } catch (e) {
-    return failed(e.message);
+    return failed(e.message, Boolean(e.retryable));
   }
   if (!att) return failed('no attachment');
   const dl = await fetch(att.url);
-  if (!dl.ok) return failed(`download ${dl.status}`);
+  if (!dl.ok) return failed(`download ${dl.status}`, dl.status === 429);
   const buf = Buffer.from(await dl.arrayBuffer());
   let { pages, text, pageStarts, sections } = await extract(buf, att.filename);
   const ext = (att.filename.split('.').pop() || '').toLowerCase();
@@ -246,8 +261,13 @@ export async function prepareUnit(files, unitCode, budgetMs = 45e3) {
   const results = [];
   for (const f of files.filter((x) => needsReading(x))) {
     if (Date.now() - started > budgetMs) break;
-    results.push(await ingestFile(f, unitCode).catch((e) => ({ id: f.id, name: f.name, error: e.message })));
+    const r = await ingestFile(f, unitCode).catch((e) => ({ id: f.id, name: f.name, error: e.message }));
+    results.push(r);
+    if (/\b429\b|rate limit/i.test(r.error || '')) break;
   }
-  const pending = files.filter((x) => needsReading(x) && library.files[x.id]?.status !== 'queued').length;
+  const pending = files.filter((x) => {
+    const s = library.files[x.id]?.status;
+    return (needsReading(x) && s !== 'queued') || s === 'retry';
+  }).length;
   return { results, total: files.length, done: files.length - files.filter((x) => needsReading(x)).length, pending };
 }

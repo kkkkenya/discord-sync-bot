@@ -6,15 +6,25 @@ import './wallpaper.css';
 import Gate from './Gate.jsx';
 import './install.js';
 import { applyLook } from './look.js';
+import { typingBars } from './typing-bars.js';
 
 applyLook();
 
 // Typing on a phone: the keyboard takes half the screen, so the tab bar and the folded notes strip step aside
 // (body.typing in styles.css) instead of sitting on top of the field and the work above it.
 if (matchMedia('(pointer: coarse)').matches) {
-  const field = (el) => el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select, [contenteditable="true"]');
-  addEventListener('focusin', (e) => { if (field(e.target)) document.body.classList.add('typing'); });
-  addEventListener('focusout', () => setTimeout(() => { if (!field(document.activeElement)) document.body.classList.remove('typing'); }, 60));
+  const isField = (el) => el?.matches?.('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=button]):not([type=submit]), textarea, select, [contenteditable="true"]');
+  const bars = typingBars({
+    isField,
+    active: () => document.activeElement,
+    setTyping: (v) => document.body.classList.toggle('typing', v),
+    later: (fn, ms) => setTimeout(fn, ms),
+  });
+  addEventListener('focusin', (e) => bars.focusin(e.target));
+  addEventListener('focusout', () => bars.focusout());
+  addEventListener('pointerdown', () => bars.pointerdown());
+  addEventListener('pointerup', () => bars.pointerup());
+  addEventListener('pointercancel', () => bars.pointerup());
 }
 createRoot(document.getElementById('root')).render(<Gate />);
 

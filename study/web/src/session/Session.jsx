@@ -7,6 +7,8 @@ import { dismiss, getSession, getSourceText, OFFLINE_LINE, sendTurn } from './ap
 import { SourcesPanel, useSources } from './Sources.jsx';
 import { AnsweredCard, ConcludeCard, PlanCard, ProblemCard, QuestionCard, ThinkingBubble } from './Cards.jsx';
 import { canCarryOn, dismissedAnswer, failedLine, optimisticFor, pausedAfterCheck, pendingOf, planOf, problemOf, toolQuestionKind, viewOf } from './model.js';
+import { anyFinePointer, clearsDraft, enterSends } from './composer.js';
+import { writingLine } from './writing.js';
 
 // One tutor session, embedded in the Study screen (study/Study.jsx draws the header and the left column). Messages take the whole screen, one card at a time needs an answer, and the
 // composer sits above the keyboard. The turn is a stream (api.js); the saved record is read again when it settles.
@@ -15,7 +17,6 @@ const readWait = (id) => { try { const w = JSON.parse(localStorage.getItem(WAIT_
 const saveWait = (id, list) => { try { if (list.length) localStorage.setItem(WAIT_KEY(id), JSON.stringify(list)); else localStorage.removeItem(WAIT_KEY(id)); } catch { /* private window */ } };
 const LIVE = 'c_live';
 const QUESTION = /^tool-(probe|quiz|explain|recall|ask_user_question)$/;
-const fine = () => typeof matchMedia === 'function' && matchMedia('(pointer: fine)').matches;
 
 const Glyph = ({ d }) => <svg className="icon" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={d} /></svg>;
 function Dots() { return <span className="sess-dots" aria-hidden="true"><i /><i /><i /></span>; }
@@ -49,6 +50,8 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
   const stick = useRef(true);
   const counter = useRef(0);
   const busyRef = useRef(false);
+  const streamStart = useRef(new Map());
+  const [tick, setTick] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     try {
@@ -92,6 +95,13 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
   const running = phase !== 'idle';
   const streaming = useMemo(() => new Set(live ? [LIVE] : []), [live]);
   const view = useMemo(() => viewOf(messages, running, execs, streaming), [messages, running, execs, streaming]);
+  const hasStreaming = useMemo(() => view.some((m) => m.role !== 'user' && m.parts.some((p) => p.state === 'input-streaming' && (QUESTION.test(p.type) || p.type === 'tool-problem' || p.type === 'tool-study_guide'))), [view]);
+  useEffect(() => {
+    if (!hasStreaming) { streamStart.current.clear(); return undefined; }
+    setTick(Date.now());
+    const t = setInterval(() => setTick(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [hasStreaming]);
   const kind = rec?.kind;
   const pending = running ? null : pendingOf(messages);
   const activeProblem = kind === 'practice' && !running && !pending ? problemOf(messages) : null;
@@ -100,27 +110,28 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
 
   const send = useCallback(async (input, { fromWait = false } = {}) => {
     if (busyRef.current) return false;
-    const text = input.type === 'text' ? input.text : '';
+    const draftText = clearsDraft(input) ? input.text : '';
+    const waitText = input.type === 'text' ? input.text : '';
     if (!navigator.onLine) {
-      if (text && !fromWait) { setWaiting((w) => { const n = [...w, text]; saveWait(id, n); return n; }); setDraft(''); return true; }
+      if (waitText && !fromWait) { setWaiting((w) => { const n = [...w, waitText]; saveWait(id, n); return n; }); setDraft(''); return true; }
       setErr(OFFLINE_LINE); return false;
     }
     busyRef.current = true;
     setErr(''); setPhase('sending'); stick.current = true;
     setExtra((x) => [...x, ...optimisticFor(input, pendingOf(messages))]);
-    if (text) setDraft('');
+    if (draftText) setDraft('');
     let still = false;
     let spent = false;
     try {
       await sendTurn({ sessionId: id, turnId: crypto.randomUUID(), input, onEvent });
     } catch (e) {
-      if (e.status === 409) { still = true; if (text) setDraft(text); }
+      if (e.status === 409) { still = true; if (draftText) setDraft(draftText); }
       else if (e.status === 0 && e.dropped) { still = true; }
       else {
         setErr(e.status === 0 ? OFFLINE_LINE : e.message);
         if (e.status === 429) { spent = true; setLeft(0); }
-        if (text) { if (e.status === 0 && fromWait) { /* stays queued below */ } else setDraft(text); }
-        if (text && e.status === 0 && !fromWait) { setWaiting((w) => { const n = [...w, text]; saveWait(id, n); return n; }); setDraft(''); }
+        if (draftText) { if (e.status === 0 && fromWait) { /* stays queued below */ } else setDraft(draftText); }
+        if (waitText && e.status === 0 && !fromWait) { setWaiting((w) => { const n = [...w, waitText]; saveWait(id, n); return n; }); setDraft(''); }
       }
     }
     busyRef.current = false;
@@ -203,6 +214,17 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
   }
   if (src.target?.ref && !src.open) chips.push([`Show ${src.label}`, src.showRef]);
 
+  const renderWriting = (key, part) => {
+    if (!streamStart.current.has(key)) streamStart.current.set(key, Date.now());
+    const { label, seconds, preview } = writingLine(part, Math.max(0, tick - streamStart.current.get(key)));
+    return (
+      <div key={key}>
+        <p className="sess-line"><Dots /> {label} · {seconds} s</p>
+        {preview && <Markdown text={preview} streaming />}
+      </div>
+    );
+  };
+
   const sources = (rec.sources?.length ? rec.sources.map((x) => x.name) : filesNow).filter(Boolean);
   return (
     <>
@@ -227,11 +249,12 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
                   if (p.type === 'text') return <Markdown key={key} text={p.text} streaming={running && mi === lastIdx && pi === lt} />;
                   if (QUESTION.test(p.type)) {
                     if (p.state === 'output-available') return <AnsweredCard key={key} part={p} />;
-                    if (p.state === 'input-streaming') return <p key={key} className="sess-line"><Dots /> Writing a question</p>;
+                    if (p.state === 'input-streaming') return renderWriting(key, p);
                     if (pending && p.toolCallId === pending.toolCallId) return <QuestionCard key={`${key}:${pending.key}`} pending={pending} disabled={running} onSkip={skipQuestion} onAnswer={(answer) => send({ type: 'answer', toolCallId: pending.toolCallId, answer })} />;
                     return null;
                   }
-                  if (p.type === 'tool-problem') return p.state === 'input-streaming' ? <p key={key} className="sess-line"><Dots /> Writing a problem</p> : <ProblemCard key={key} part={p} />;
+                  if (p.type === 'tool-problem') return p.state === 'input-streaming' ? renderWriting(key, p) : <ProblemCard key={key} part={p} />;
+                  if (p.type === 'tool-study_guide' && p.state === 'input-streaming') return renderWriting(key, p);
                   if (p.type === 'tool-conclude') return <ConcludeCard key={key} part={p} />;
                   if (p.type === 'data-plan-block') return <PlanCard key={key} data={p.data} />;
                   return null;
@@ -264,7 +287,7 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
             <textarea
               id="sess-input" rows={1} value={draft} placeholder={placeholder} disabled={running}
               onChange={(e) => { setDraft(e.target.value); e.target.style.height = 'auto'; e.target.style.height = `${Math.min(e.target.scrollHeight, 168)}px`; }}
-              onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing && fine()) { e.preventDefault(); submitText(); } }}
+              onKeyDown={(e) => { if (enterSends(e.nativeEvent ?? e, { anyFine: anyFinePointer() })) { e.preventDefault(); submitText(); } }}
               onPaste={(e) => {
                 const t = e.clipboardData?.getData('text/plain') || '';
                 if (/!\[\[|\[\[|^---\r?\n/.test(t)) { // notes copied from Obsidian or Notion: tidy them, keep every line break

@@ -10,6 +10,11 @@ const cutFrom = (marker: string): Edit => (text) => {
 };
 
 export const PROMPT_OVERRIDES: Record<string, Edit> = {
+	"shared/10-voice.md": (text) =>
+		text.replace(
+			/^- No switching to English\.[^\r\n]*$/m,
+			"- Write in English. Switch language only when the learner writes a whole sentence in another language, and then reply in that language. A topic name, a formula or a quoted file in another language is not a cue.",
+		),
 	"shared/30-learner-files.md": null,
 	"shared/35-study-hub.md": null,
 	"shared/38-programming.md": null,

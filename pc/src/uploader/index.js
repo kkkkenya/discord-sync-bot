@@ -3,7 +3,7 @@
 // there on the first run, is sorted and uploaded once:
 //   unit code found -> that unit's post (created if missing), forwarded to its other-year post too
 //   book, no code   -> the best topic shelf
-//   anything else   -> #to-sort with the Sort buttons, and reps and admins get a ping
+//   anything else   -> #to-sort with the Sort buttons, and reps and admins get one ping a day at most
 // Files too big for Discord are compressed or split into parts (shrink.js). Files stay where they are, except Drop
 // files, which move to Done (or Problems). The sha256 of each one is kept in Supabase so nothing is uploaded twice.
 import { execFile } from 'node:child_process';
@@ -24,6 +24,7 @@ import { collectFromCrux, markPosted } from './fromcrux.js';
 import { fingerprint, onServer } from './existing.js';
 import { dumperFolders, donePath, loadIndex, monthOf, resolveSources, saveIndex, scan, skip, under, update } from './scanner.js';
 import { mb, PIECES_HELP, shrink } from './shrink.js';
+import { sortPing } from './sortping.js';
 
 const ICON = { paper: '📝', notes: '📒', slides: '📊', book: '📚', other: '📄' };
 const LABEL = { paper: 'Past paper', notes: 'Notes', slides: 'Slides', book: 'Book', other: 'File' };
@@ -266,11 +267,14 @@ export async function startUploader(ctx) {
     if (r.tooBig.length) lines.push("🐘 Couldn't make these small enough:", ...r.tooBig.slice(0, 15).map((f) => `• ${f}`));
     if (r.failed.length) lines.push('❌ Failed:', ...r.failed.slice(0, 10).map((f) => `• ${f}`));
     ctx.log(lines.join('\n'));
-    if (r.toSort) {
+    // at most one ping a day (sortping.js); the files are already in #to-sort without one
+    const p = r.toSort ? sortPing(state.toSortPing, r.toSort) : null;
+    if (p) { state.toSortPing = p.next; save(); }
+    if (p?.ping) {
       const roles = sorterRoles();
       const toSort = await ctx.client.channels.fetch(CHANNELS.toSort);
       await toSort.send({
-        content: `${roles.map((x) => `<@&${x.id}>`).join(' ')} 📥 **${r.toSort} new file${r.toSort === 1 ? '' : 's'} need${r.toSort === 1 ? 's' : ''} sorting.** Tap **Sort into a unit** under each one, or use the dashboard.`.trim(),
+        content: `${roles.map((x) => `<@&${x.id}>`).join(' ')} 📥 **${p.total} file${p.total === 1 ? '' : 's'} need${p.total === 1 ? 's' : ''} sorting** (today's reminder; the next one is tomorrow). Tap **Sort into a unit** under each one, or use the dashboard.`.trim(),
         allowedMentions: { roles: roles.map((x) => x.id) },
       }).catch(() => {});
     }

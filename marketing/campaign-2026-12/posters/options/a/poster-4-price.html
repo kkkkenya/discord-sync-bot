@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crux - 50 bob.</title>
+<style>
+@page{size:A3;margin:0}
+@font-face{font-family:"Fraunces";src:url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Manrope";src:url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");font-weight:200 800}
+:root{--yellow:#f2c200;--coral:#e2674a;--ink:#f4efe9;--ink2:#b9aea3;--dark:#17110d;--glass:rgba(255,255,255,.065);--edge:rgba(255,255,255,.13)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;overflow:hidden;background:#0b0806;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.poster{width:297mm;height:420mm;overflow:hidden;position:relative;display:flex;flex-direction:column;padding:12mm 19mm 12mm;color:var(--ink);font-family:"Manrope",sans-serif;
+ background:radial-gradient(70% 38% at 96% 0%,rgba(226,103,74,.42),transparent 70%),radial-gradient(60% 30% at 0% 100%,rgba(242,194,0,.16),transparent 70%),linear-gradient(175deg,#241813,#17110d 45%,#0f0b08)}
+.poster>*{flex:none}
+h1{margin:0;font-family:"Fraunces",serif;font-weight:600;font-size:70mm;line-height:.88;letter-spacing:-.03em}
+.sub-y{margin:3mm 0 0;font-weight:700;font-size:12mm;line-height:1;color:var(--yellow)}
+.line{margin:3mm 0 0;font-weight:600;font-size:7.5mm;line-height:1.25;color:var(--ink2)}
+.glass{background:var(--glass);border:.4mm solid var(--edge);border-radius:7mm;box-shadow:0 5mm 16mm rgba(0,0,0,.4)}
+.plans{margin-top:8mm;display:grid;grid-template-columns:1fr 1fr;gap:9mm}
+.plan{padding:8mm 8mm 8.5mm;display:flex;flex-direction:column}
+.plan.hi{border:.6mm solid var(--yellow)}
+.plan h2{margin:0;font-family:"Fraunces",serif;font-weight:600;font-size:14mm;line-height:1}
+.price{margin:5mm 0 0;font-family:"Fraunces",serif;font-weight:800;font-size:22mm;line-height:.95;letter-spacing:-.02em;color:var(--yellow)}
+.per{margin:2mm 0 0;font-weight:600;font-size:6mm;color:var(--ink2)}
+.feat{margin:6mm 0 0;padding-top:5mm;border-top:.3mm solid var(--edge);font-weight:700;font-size:6.5mm;line-height:1.3;color:var(--ink)}
+.upgrade{margin-top:6mm;padding:5.5mm 8mm;font-weight:700;font-size:7mm;line-height:1.25;text-align:center}
+.upgrade b{color:var(--yellow)}
+.how{margin-top:7mm;display:flex;flex-direction:column;gap:4.5mm}
+.how-row{display:flex;align-items:center;gap:5mm}
+.num{flex:0 0 14mm;height:14mm;border-radius:50%;background:var(--yellow);color:var(--dark);font-weight:800;font-size:8mm;display:grid;place-items:center}
+.how-row p{margin:0;font-weight:700;font-size:8mm;line-height:1.15}
+.bottom{margin-top:auto}
+.blurb{border-left:1.5mm solid var(--yellow);padding-left:5.5mm}
+.blurb h3{margin:0 0 1.5mm;font-family:"Fraunces",serif;font-weight:600;font-size:10mm;line-height:1.05}
+.blurb p{margin:0;font-weight:600;font-size:6.6mm;line-height:1.28;color:var(--ink2)}
+.foot{margin-top:5mm;padding-top:5mm;border-top:.5mm solid rgba(244,239,233,.16);display:flex;justify-content:space-between;align-items:flex-end}
+.brand{display:flex;align-items:center;gap:4mm;margin-bottom:2.5mm}.brand img{width:13mm;height:13mm;border-radius:4mm}.brand span{font-family:"Fraunces",serif;font-weight:600;font-size:11mm}
+.url{margin:0;font-weight:800;font-size:11.5mm;letter-spacing:-.02em}
+.by{margin:2.5mm 0 0;font-weight:600;font-size:6mm;color:var(--ink2)}
+.qr{background:#fff;padding:3mm;border-radius:5mm}.qr img{display:block;width:42mm;height:42mm}
+</style>
+</head>
+<body>
+<main class="poster">
+  <h1>50 bob.</h1>
+  <p class="sub-y">a semester</p>
+  <p class="line">Everyone send 50. This one is for you.</p>
+  <section class="plans">
+    <div class="glass plan">
+      <h2>Gacrux</h2>
+      <p class="price">KES 50</p>
+      <p class="per">a semester</p>
+      <p class="feat">15 AI actions a day.</p>
+    </div>
+    <div class="glass plan hi">
+      <h2>Mimosa</h2>
+      <p class="price">KES 500</p>
+      <p class="per">a semester</p>
+      <p class="feat">40 AI actions a day, and more models.</p>
+    </div>
+  </section>
+  <section class="glass upgrade">Already on Gacrux? <b>Upgrade to Mimosa for KES 350.</b></section>
+  <section class="how">
+    <div class="how-row"><span class="num">1</span><p>Sign in with Discord.</p></div>
+    <div class="how-row"><span class="num">2</span><p>Use it free for 7 days.</p></div>
+    <div class="how-row"><span class="num">3</span><p>Keep going for KES 50.</p></div>
+  </section>
+  <div class="bottom">
+    <section class="blurb">
+      <h3>Crux is a study app for KU engineering units.</h3>
+      <p>Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+    </section>
+    <footer class="foot">
+      <div>
+        <div class="brand"><img src="../../assets/crux-icon.png" alt=""><span>Crux</span></div>
+        <p class="url">crux.engineeringhub.site</p>
+        <p class="by">By the Engineering Study Hub</p>
+      </div>
+      <div class="qr"><img src="../../qr.svg" alt="QR"></div>
+    </footer>
+  </div>
+</main>
+</body>
+</html>

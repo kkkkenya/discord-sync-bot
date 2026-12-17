@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Crux C - You were not pamoja.</title>
+<style>
+@page { size: A3; margin: 0 }
+@font-face { font-family:"Fraunces"; src:url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2"); font-weight:100 900; }
+@font-face { font-family:"Manrope"; src:url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2"); font-weight:200 800; }
+:root { --paper:#f4ecd8; --grid:#c9dde6; --ink:#1f2a44; --red:#d8452e; --grn:#2f7d5b; --yel:#f2c200; --ink2:#5b6477; }
+*{box-sizing:border-box}
+html,body{margin:0;background:#888;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.poster{width:297mm;height:420mm;overflow:hidden;position:relative;background-color:var(--paper);
+ background-image:linear-gradient(var(--grid) .25mm,transparent .25mm),linear-gradient(90deg,var(--grid) .25mm,transparent .25mm);
+ background-size:6mm 6mm;color:var(--ink);font-family:"Manrope",sans-serif}
+.poster::before{content:"";position:absolute;left:14mm;top:0;bottom:0;width:.5mm;background:var(--red);opacity:.55}
+svg.d{position:absolute;left:0;top:0;width:297mm;height:420mm}
+.hand{font-family:"Ink Free","Segoe Print",cursive}
+h1{position:absolute;left:20mm;top:12mm;margin:0;font-family:"Fraunces",serif;font-weight:700;font-size:46mm;line-height:.92;letter-spacing:-.02em}
+h1 span{background:linear-gradient(transparent 62%,rgba(242,194,0,.7) 62% 92%,transparent 92%)}
+.sub{position:absolute;left:20mm;top:103mm;width:255mm;margin:0;font-weight:700;font-size:7mm;line-height:1.2}
+.foot{position:absolute;left:20mm;right:20mm;bottom:15mm;border-top:.6mm solid var(--ink);padding-top:6mm;display:flex;gap:10mm;align-items:flex-end}
+.what{flex:1}
+.what h2{margin:0 0 3mm;font-family:"Fraunces",serif;font-weight:700;font-size:10.5mm;line-height:1.05}
+.what p{margin:0;font-weight:600;font-size:6mm;line-height:1.28;color:var(--ink)}
+.what p.url{margin:3.5mm 0 0;font-weight:800;font-size:9.5mm}
+.what p.by{margin:1.5mm 0 0;font-weight:600;font-size:5.5mm;color:var(--ink2)}
+.qr{background:#fff;padding:4mm;border:.5mm solid var(--ink);flex:none}
+.qr img{width:48mm;height:48mm;display:block}
+h1{font-size:46mm;letter-spacing:-.025em}
+</style></head><body>
+<main class="poster">
+<svg class="d" viewBox="0 0 297 420">
+<text x="20.00" y="134.00" font-size="7.00" fill="#d8452e" text-anchor="start" class="hand">Circuits CAT, sample question</text>
+<path d="M27.91,160.09 L28.21,170.33 L27.65,180.67 L28.09,190.95" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20.50,190.98 L28.00,190.97 L35.56,191.07" fill="none" stroke="#1f2a44" stroke-width="0.85" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M23.45,201.01 L28.00,201.04 L32.52,200.92" fill="none" stroke="#1f2a44" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M27.98,201.00 L27.70,211.33 L27.77,221.67 L28.03,231.96" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="36.50" y="189.00" font-size="6.00" fill="#d8452e" text-anchor="start" class="hand">+</text>
+<text x="36.50" y="206.00" font-size="6.00" fill="#d8452e" text-anchor="start" class="hand">−</text>
+<text x="40.00" y="199.00" font-size="6.40" fill="#d8452e" text-anchor="start" class="hand">12 V</text>
+<path d="M28.09,159.95 L39.00,159.89 L49.93,160.02" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50.00,160.00 L52.29,164.06 L54.50,156.06 L56.65,163.93 L58.94,156.15 L61.07,164.15 L63.32,156.11 L65.48,164.09 L67.66,155.89 L69.90,163.96 L72.00,160.00" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M72.03,160.08 L81.33,160.00 L90.67,159.84 L100.01,160.08" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100.07,160.10 L110.00,160.29 L120.00,160.21 L130.00,159.94" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M32.09,152.91 L38.50,153.13 L45.03,152.95 M42.72,153.98 L43.85,153.37 L44.99,152.92 M42.72,152.02 L43.88,152.57 L44.91,153.07" fill="none" stroke="#2f7d5b" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="38.50" y="149.50" font-size="6.20" fill="#2f7d5b" text-anchor="middle" class="hand">I</text>
+<text x="61.00" y="152.00" font-size="6.20" fill="#d8452e" text-anchor="middle" class="hand">4 Ω</text>
+<text x="61.00" y="171.00" font-size="5.60" fill="#1f2a44" text-anchor="middle" class="hand">R1</text>
+<circle cx="100" cy="160" r="1.5" fill="#1f2a44"/>
+<circle cx="100" cy="232" r="1.5" fill="#1f2a44"/>
+<path d="M100.03,159.95 L99.85,171.00 L99.91,181.95" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M100.00,182.00 L104.00,184.44 L96.05,186.53 L104.14,188.90 L95.91,191.36 L103.87,193.64 L95.91,195.99 L103.95,198.31 L95.95,200.66 L104.05,202.98 L96.01,205.27 L103.97,207.54 L100.00,210.00" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M99.99,210.00 L100.24,221.00 L99.96,232.01" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="92.00" y="194.00" font-size="6.20" fill="#d8452e" text-anchor="end" class="hand">6 Ω</text>
+<text x="92.00" y="202.00" font-size="5.60" fill="#1f2a44" text-anchor="end" class="hand">R2</text>
+<path d="M130.00,160.03 L130.17,171.00 L130.06,181.93" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M130.00,182.00 L134.13,184.29 L125.93,186.62 L134.13,189.06 L126.13,191.48 L133.99,193.76 L125.86,196.09 L133.93,198.28 L126.05,200.67 L134.02,202.95 L125.97,205.46 L133.86,207.52 L130.00,210.00" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M130.03,209.92 L130.17,221.00 L129.95,231.91" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="137.00" y="194.00" font-size="6.20" fill="#d8452e" text-anchor="start" class="hand">3 Ω</text>
+<text x="137.00" y="202.00" font-size="5.60" fill="#1f2a44" text-anchor="start" class="hand">R3</text>
+<path d="M129.98,232.09 L120.73,231.75 L111.45,232.32 L102.18,231.66 L92.91,231.72 L83.64,231.75 L74.36,232.23 L65.09,232.13 L55.82,232.24 L46.55,231.83 L37.27,231.85 L27.96,232.09" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M155.05,150.04 L161.98,150.07 M162.01,150.06 L162.08,156.91 M161.91,156.95 L155.08,156.97 M154.98,157.01 L155.01,149.99" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M165.06,147.99 L173.92,148.12 L182.85,147.84 L191.77,148.11 L200.69,147.98 L209.62,148.00 L218.54,147.84 L227.46,148.16 L236.38,147.84 L245.31,148.12 L254.23,148.01 L263.15,147.78 L272.08,148.20 L281.05,147.92 M280.94,148.09 L280.99,159.01 M280.98,158.90 L272.08,159.19 L263.15,159.10 L254.23,159.16 L245.31,159.04 L236.38,159.05 L227.46,158.88 L218.54,159.21 L209.62,158.93 L200.69,159.11 L191.77,158.94 L182.85,159.07 L173.92,159.19 L165.04,158.91 M165.06,158.96 L164.92,148.02" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="168.50" y="155.40" font-size="5.60" fill="#1f2a44" text-anchor="start" class="hand">1. R2 || R3 = (6 × 3) / (6 + 3) = 2 Ω</text>
+<path d="M155.03,168.10 L161.94,167.92 M162.08,167.95 L162.02,175.01 M162.10,175.02 L155.06,174.94 M155.06,175.00 L155.05,168.03" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164.93,165.98 L173.92,166.05 L182.85,165.86 L191.77,165.92 L200.69,165.91 L209.62,165.98 L218.54,166.17 L227.46,166.19 L236.38,166.06 L245.31,166.08 L254.23,166.19 L263.15,166.16 L272.08,166.03 L280.91,165.97 M280.95,166.02 L280.98,176.93 M281.03,176.98 L272.08,177.01 L263.15,176.83 L254.23,176.86 L245.31,177.16 L236.38,177.00 L227.46,176.92 L218.54,177.13 L209.62,177.07 L200.69,176.87 L191.77,176.80 L182.85,176.91 L173.92,177.03 L165.03,177.08 M164.92,176.91 L165.02,166.09" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="168.50" y="173.40" font-size="5.60" fill="#1f2a44" text-anchor="start" class="hand">2. R_total = R1 + 2 = 4 + 2 = 6 Ω</text>
+<path d="M155.08,185.95 L161.97,186.05 M161.98,185.93 L162.00,193.02 M161.96,193.05 L155.02,192.99 M154.95,193.09 L154.91,185.96" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164.98,183.99 L173.92,183.89 L182.85,184.18 L191.77,183.90 L200.69,184.14 L209.62,184.03 L218.54,184.10 L227.46,184.15 L236.38,183.97 L245.31,183.80 L254.23,183.96 L263.15,183.79 L272.08,183.78 L280.92,183.92 M281.08,184.05 L280.95,194.92 M280.91,194.99 L272.08,195.02 L263.15,194.82 L254.23,195.05 L245.31,194.97 L236.38,194.96 L227.46,195.13 L218.54,195.11 L209.62,195.13 L200.69,195.06 L191.77,194.95 L182.85,195.04 L173.92,194.84 L165.02,194.94 M164.97,195.08 L164.90,183.98" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="168.50" y="191.40" font-size="5.60" fill="#1f2a44" text-anchor="start" class="hand">3. I = 12 / 6 = 2 A</text>
+<path d="M154.99,203.93 L162.05,204.09 M161.96,203.98 L161.95,211.04 M161.90,210.99 L154.92,211.04 M155.02,211.01 L155.04,203.93" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M165.08,202.07 L173.92,201.90 L182.85,202.03 L191.77,202.02 L200.69,202.18 L209.62,202.06 L218.54,202.00 L227.46,201.86 L236.38,201.91 L245.31,202.01 L254.23,201.78 L263.15,201.94 L272.08,201.93 L281.03,202.03 M280.92,201.96 L281.07,212.91 M280.97,212.92 L272.08,213.10 L263.15,212.79 L254.23,213.02 L245.31,212.83 L236.38,213.19 L227.46,212.95 L218.54,212.99 L209.62,213.11 L200.69,212.88 L191.77,213.15 L182.85,212.94 L173.92,212.93 L164.92,213.02 M164.96,213.08 L165.09,201.96" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="168.50" y="209.40" font-size="5.60" fill="#1f2a44" text-anchor="start" class="hand">4. V across R2 = I × R2 = 2 × 6 = 12 V</text>
+<path d="M155.08,221.98 L161.99,222.01 M162.04,222.02 L162.09,228.96 M162.07,228.92 L154.99,228.92 M154.94,229.09 L154.94,222.08" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M165.03,219.98 L173.92,220.00 L182.85,220.02 L191.77,219.91 L200.69,219.93 L209.62,220.08 L218.54,220.07 L227.46,219.84 L236.38,219.93 L245.31,220.01 L254.23,220.16 L263.15,219.83 L272.08,220.14 L281.05,220.01 M280.92,219.95 L281.06,231.03 M280.93,231.01 L272.08,231.06 L263.15,230.87 L254.23,231.19 L245.31,231.09 L236.38,231.14 L227.46,230.92 L218.54,230.86 L209.62,230.80 L200.69,231.03 L191.77,230.98 L182.85,230.81 L173.92,230.80 L165.02,230.94 M165.01,231.03 L165.06,219.93" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="168.50" y="227.40" font-size="5.60" fill="#1f2a44" text-anchor="start" class="hand">5. I3 = 12 / 3 = 4 A</text>
+<text x="168.00" y="272.00" font-size="9.00" fill="#d8452e" text-anchor="start" class="hand">Mark the step</text>
+<text x="168.00" y="283.00" font-size="9.00" fill="#d8452e" text-anchor="start" class="hand">that broke.</text>
+<path d="M164,269 Q146,255 154,234" fill="none" stroke="#d8452e" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M154.19,236.83 L154.02,235.40 L153.94,234.10 M152.06,236.05 L153.00,234.98 L153.90,234.00" fill="none" stroke="#d8452e" stroke-width="0.65" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
+<h1>You were not<br><span>pamoja.</span></h1>
+<p class="sub">Five steps of working. One of them is wrong.</p>
+<footer class="foot">
+ <div class="what"><h2>Crux is a study app for KU engineering units.</h2>
+ <p>Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+ <p class="url">crux.engineeringhub.site</p><p class="by">By the Engineering Study Hub</p></div>
+ <div class="qr"><img src="../../qr.svg" alt="QR code"></div>
+</footer>
+</main></body></html>

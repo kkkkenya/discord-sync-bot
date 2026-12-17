@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crux — You were not pamoja.</title>
+<style>
+@page { size: A3; margin: 0; }
+@font-face {
+  font-family: "Manrope";
+  src: url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #F5F4F0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.poster {
+  position: relative;
+  width: 297mm;
+  height: 420mm;
+  overflow: hidden;
+  background: #F5F4F0;
+  color: #0D0D0D;
+  font-family: "Manrope", Arial, sans-serif;
+}
+.abs { position: absolute; margin: 0; }
+.mark {
+  left: 15mm;
+  top: 9mm;
+  font-size: 9mm;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.rule-top {
+  left: 15mm;
+  top: 21mm;
+  width: 267mm;
+  height: 2mm;
+  background: #0D0D0D;
+}
+h1 {
+  left: 15mm;
+  top: 24mm;
+  font-size: 56mm;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 0.81;
+}
+.panel {
+  left: 15mm;
+  top: 182mm;
+  width: 267mm;
+  height: 116mm;
+  border: 1mm solid #0D0D0D;
+  display: flex;
+  flex-direction: column;
+}
+.panel-head {
+  height: 12mm;
+  border-bottom: 1mm solid #0D0D0D;
+  padding: 0 5mm;
+  display: flex;
+  align-items: center;
+  font-size: 6mm;
+  font-weight: 800;
+  letter-spacing: -0.015em;
+  line-height: 1;
+}
+.panel-body {
+  flex: 1;
+  display: flex;
+}
+.circuit-col {
+  width: 126mm;
+  border-right: 1mm solid #0D0D0D;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.circuit-svg {
+  width: 126mm;
+  height: 102mm;
+  display: block;
+}
+.circuit-svg text {
+  font-family: "Fraunces", Georgia, serif;
+  fill: #0D0D0D;
+}
+.steps-col {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.step-row {
+  height: 17.4mm;
+  border-bottom: 0.6mm solid #0D0D0D;
+  padding: 0 4.5mm;
+  display: flex;
+  align-items: center;
+  gap: 3.5mm;
+}
+.tick {
+  width: 5mm;
+  height: 5mm;
+  flex: 0 0 5mm;
+  border: 0.8mm solid #0D0D0D;
+}
+.step-text {
+  font-family: "Fraunces", Georgia, serif;
+  font-size: 5.5mm;
+  font-weight: 600;
+  line-height: 1.18;
+  color: #0D0D0D;
+}
+.cta-band {
+  flex: 1;
+  background: #FF3D12;
+  color: #0D0D0D;
+  padding: 0 4.5mm;
+  display: flex;
+  align-items: center;
+  font-size: 7.8mm;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+}
+.block {
+  left: 15mm;
+  top: 303mm;
+  width: 195mm;
+  font-size: 7.5mm;
+  font-weight: 600;
+  line-height: 1.28;
+  border-top: 1mm solid #0D0D0D;
+  padding-top: 3mm;
+}
+.foot {
+  left: 0;
+  top: 350mm;
+  width: 297mm;
+  height: 70mm;
+  background: #0D0D0D;
+  color: #F5F4F0;
+}
+.url {
+  left: 15mm;
+  top: 372mm;
+  font-size: 13mm;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #F5F4F0;
+}
+.by {
+  left: 15mm;
+  top: 392mm;
+  font-size: 6.5mm;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #F5F4F0;
+}
+.qr {
+  left: 232mm;
+  top: 360mm;
+  width: 50mm;
+  height: 50mm;
+  background: #FFFFFF;
+}
+.qr img {
+  width: 50mm;
+  height: 50mm;
+  display: block;
+}
+</style>
+</head>
+<body>
+<main class="poster">
+  <p class="abs mark">Crux</p>
+  <div class="abs rule-top"></div>
+
+  <h1 class="abs">You were<br>not<br>pamoja.</h1>
+
+  <section class="abs panel">
+    <div class="panel-head">A circuits question from a past paper. Every step looks fine. One is wrong.</div>
+    <div class="panel-body">
+      <div class="circuit-col">
+        <svg class="circuit-svg" viewBox="0 0 126 109" aria-hidden="true">
+          <!-- Left vertical wire and 12 V DC battery -->
+          <line x1="22" y1="26" x2="22" y2="50" stroke="#0D0D0D" stroke-width="1"/>
+          <line x1="14" y1="50" x2="30" y2="50" stroke="#0D0D0D" stroke-width="1.1"/>
+          <line x1="17" y1="56" x2="27" y2="56" stroke="#0D0D0D" stroke-width="2.2"/>
+          <line x1="22" y1="56" x2="22" y2="85" stroke="#0D0D0D" stroke-width="1"/>
+          <text x="11" y="48" font-size="5" font-weight="600" text-anchor="end">+</text>
+          <text x="11" y="60" font-size="5" font-weight="600" text-anchor="end">&minus;</text>
+          <text x="33" y="56" font-size="6" font-weight="600">12 V</text>
+
+          <!-- Top wire + R1 = 4 ohm IEC rectangle (20 x 8 mm) -->
+          <line x1="22" y1="26" x2="36" y2="26" stroke="#0D0D0D" stroke-width="1"/>
+          <rect x="36" y="22" width="20" height="8" fill="#F5F4F0" stroke="#0D0D0D" stroke-width="1"/>
+          <line x1="56" y1="26" x2="102" y2="26" stroke="#0D0D0D" stroke-width="1"/>
+          <text x="46" y="16.5" font-size="6" font-weight="600" text-anchor="middle">R&#x2081; = 4 &Omega;</text>
+
+          <!-- Node N -->
+          <circle cx="70" cy="26" r="1.6" fill="#0D0D0D"/>
+          <text x="70" y="19" font-size="6" font-weight="700" text-anchor="middle">N</text>
+
+          <!-- Branch 1: 6 ohm vertical IEC rectangle (8 x 20 mm) at x = 78 -->
+          <circle cx="78" cy="26" r="1.3" fill="#0D0D0D"/>
+          <line x1="78" y1="26" x2="78" y2="45" stroke="#0D0D0D" stroke-width="1"/>
+          <rect x="74" y="45" width="8" height="20" fill="#F5F4F0" stroke="#0D0D0D" stroke-width="1"/>
+          <line x1="78" y1="65" x2="78" y2="85" stroke="#0D0D0D" stroke-width="1"/>
+          <circle cx="78" cy="85" r="1.3" fill="#0D0D0D"/>
+          <text x="70" y="57" font-size="6" font-weight="600" text-anchor="end">6 &Omega;</text>
+
+          <!-- Branch 2: 3 ohm vertical IEC rectangle (8 x 20 mm) at x = 102 -->
+          <line x1="102" y1="26" x2="102" y2="45" stroke="#0D0D0D" stroke-width="1"/>
+          <rect x="98" y="45" width="8" height="20" fill="#F5F4F0" stroke="#0D0D0D" stroke-width="1"/>
+          <line x1="102" y1="65" x2="102" y2="85" stroke="#0D0D0D" stroke-width="1"/>
+          <text x="109" y="57" font-size="6" font-weight="600">3 &Omega;</text>
+
+          <!-- Bottom return wire -->
+          <line x1="22" y1="85" x2="102" y2="85" stroke="#0D0D0D" stroke-width="1"/>
+        </svg>
+      </div>
+
+      <div class="steps-col">
+        <div class="step-row">
+          <div class="tick"></div>
+          <div class="step-text">1. Rp = 6 &times; 3 / (6 + 3) = 2 &Omega;</div>
+        </div>
+        <div class="step-row">
+          <div class="tick"></div>
+          <div class="step-text">2. RT = 4 + 2 = 6 &Omega;</div>
+        </div>
+        <div class="step-row">
+          <div class="tick"></div>
+          <div class="step-text">3. I = 12 / 6 = 2 A</div>
+        </div>
+        <div class="step-row">
+          <div class="tick"></div>
+          <div class="step-text">4. Vp = I &times; 3 = 6 V</div>
+        </div>
+        <div class="step-row">
+          <div class="tick"></div>
+          <div class="step-text">5. I(6 &Omega;) = 6 / 6 = 1 A, I(3 &Omega;) = 6 / 3 = 2 A</div>
+        </div>
+        <div class="cta-band">Mark the step that broke.</div>
+      </div>
+    </div>
+  </section>
+
+  <p class="abs block">Crux is a study app for KU engineering units. Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+
+  <div class="abs foot"></div>
+  <p class="abs url">crux.engineeringhub.site</p>
+  <p class="abs by">By the Engineering Study Hub</p>
+  <div class="abs qr"><img src="../../qr.svg" alt="QR code"></div>
+</main>
+</body>
+</html>

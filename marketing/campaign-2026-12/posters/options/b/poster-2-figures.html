@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crux — Turn the element.</title>
+<style>
+@page { size: A3; margin: 0; }
+@font-face {
+  font-family: "Manrope";
+  src: url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+}
+@font-face {
+  font-family: "Fraunces";
+  src: url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");
+  font-weight: 100 900;
+  font-style: normal;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #F5F4F0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.poster {
+  position: relative;
+  width: 297mm;
+  height: 420mm;
+  overflow: hidden;
+  background: #F5F4F0;
+  color: #0D0D0D;
+  font-family: "Manrope", Arial, sans-serif;
+}
+.abs { position: absolute; margin: 0; }
+.mark {
+  left: 15mm;
+  top: 9mm;
+  font-size: 9mm;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.rule-top {
+  left: 15mm;
+  top: 21mm;
+  width: 267mm;
+  height: 2mm;
+  background: #0D0D0D;
+}
+h1 {
+  left: 15mm;
+  top: 26mm;
+  font-size: 58mm;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.88;
+}
+.rule-mid {
+  left: 15mm;
+  top: 133mm;
+  width: 267mm;
+  height: 2mm;
+  background: #0D0D0D;
+}
+.figures-list {
+  left: 15mm;
+  top: 140mm;
+  width: 88mm;
+  font-size: 6.2mm;
+  font-weight: 700;
+  line-height: 1.28;
+}
+.diagram {
+  left: 0;
+  top: 135mm;
+  width: 297mm;
+  height: 150mm;
+  display: block;
+}
+.diagram text {
+  font-family: "Fraunces", Georgia, serif;
+  fill: #0D0D0D;
+}
+.caption {
+  left: 15mm;
+  top: 286mm;
+  width: 267mm;
+  font-size: 6mm;
+  font-weight: 600;
+  line-height: 1.2;
+}
+.block {
+  left: 15mm;
+  top: 300mm;
+  width: 195mm;
+  font-size: 7.5mm;
+  font-weight: 600;
+  line-height: 1.3;
+  border-top: 1mm solid #0D0D0D;
+  padding-top: 3.5mm;
+}
+.foot {
+  left: 0;
+  top: 350mm;
+  width: 297mm;
+  height: 70mm;
+  background: #0D0D0D;
+  color: #F5F4F0;
+}
+.url {
+  left: 15mm;
+  top: 372mm;
+  font-size: 13mm;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #F5F4F0;
+}
+.by {
+  left: 15mm;
+  top: 392mm;
+  font-size: 6.5mm;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #F5F4F0;
+}
+.qr {
+  left: 232mm;
+  top: 360mm;
+  width: 50mm;
+  height: 50mm;
+  background: #FFFFFF;
+}
+.qr img {
+  width: 50mm;
+  height: 50mm;
+  display: block;
+}
+</style>
+</head>
+<body>
+<main class="poster">
+  <p class="abs mark">Crux</p>
+  <div class="abs rule-top"></div>
+
+  <h1 class="abs">Turn the<br>element.</h1>
+  <div class="abs rule-mid"></div>
+
+  <p class="abs figures-list">Figures you can turn: trusses, frames, Mohr's circle, circuits, three-phase, root locus and control plots, gas cycles.</p>
+
+  <!-- Drawing zone: y=135..285mm mapped to viewBox 0 0 297 150 (1 unit = 1 mm) -->
+  <!-- Mohr's circle scale = 1.5 mm/MPa, sigma=0 at x=122, tau=0 at y=74 (page y=209mm) -->
+  <!-- C = (122 + 50*1.5, 74) = (197, 74), R = 42.43*1.5 = 63.64 -->
+  <!-- sigma1 = 92.43 -> x = 260.64; sigma2 = 7.57 -> x = 133.36 -->
+  <!-- X(80, 30) -> (242, 119); Y(20, -30) -> (152, 29) -->
+  <svg class="abs diagram" viewBox="0 0 297 150" aria-hidden="true">
+    <defs>
+      <marker id="arr-ink" viewBox="0 0 6 6" refX="5" refY="3" markerWidth="4.5" markerHeight="4.5" orient="auto-start-reverse">
+        <path d="M 0 0.8 L 5.5 3 L 0 5.2 Z" fill="#0D0D0D"/>
+      </marker>
+    </defs>
+
+    <!-- Stress element at left, centred at (58, 102) -> page y=237mm -->
+    <!-- Small x/y reference axes at left of element -->
+    <g stroke="#0D0D0D" stroke-width="0.5">
+      <line x1="17" y1="102" x2="29" y2="102" marker-end="url(#arr-ink)"/>
+      <line x1="17" y1="102" x2="17" y2="90" marker-end="url(#arr-ink)"/>
+    </g>
+    <text x="30.5" y="103.5" font-size="4.8" font-weight="600">x</text>
+    <text x="15.5" y="88" font-size="4.8" font-weight="600">y</text>
+
+    <!-- Dashed unrotated 34x34 square -->
+    <rect x="41" y="85" width="34" height="34" fill="none" stroke="#0D0D0D" stroke-width="0.5" stroke-dasharray="2.2 1.8"/>
+
+    <!-- Rotated 22.5 deg counter-clockwise stress element (34x34) -->
+    <g transform="rotate(-22.5 58 102)">
+      <rect x="41" y="85" width="34" height="34" fill="#F5F4F0" fill-opacity="0.7" stroke="#0D0D0D" stroke-width="1.2"/>
+      <!-- Normal stress arrows on principal/rotated faces -->
+      <line x1="76" y1="102" x2="86" y2="102" stroke="#0D0D0D" stroke-width="0.8" marker-end="url(#arr-ink)"/>
+      <line x1="40" y1="102" x2="30" y2="102" stroke="#0D0D0D" stroke-width="0.8" marker-end="url(#arr-ink)"/>
+      <line x1="58" y1="84" x2="58" y2="75" stroke="#0D0D0D" stroke-width="0.8" marker-end="url(#arr-ink)"/>
+      <line x1="58" y1="120" x2="58" y2="129" stroke="#0D0D0D" stroke-width="0.8" marker-end="url(#arr-ink)"/>
+      <!-- Shear stress arrows along faces -->
+      <line x1="78" y1="112" x2="78" y2="92" stroke="#0D0D0D" stroke-width="0.6" marker-end="url(#arr-ink)"/>
+      <line x1="38" y1="92" x2="38" y2="112" stroke="#0D0D0D" stroke-width="0.6" marker-end="url(#arr-ink)"/>
+      <line x1="48" y1="82" x2="68" y2="82" stroke="#0D0D0D" stroke-width="0.6" marker-end="url(#arr-ink)"/>
+      <line x1="68" y1="122" x2="48" y2="122" stroke="#0D0D0D" stroke-width="0.6" marker-end="url(#arr-ink)"/>
+    </g>
+
+    <!-- Rotation angle arc near element -->
+    <line x1="75" y1="102" x2="94" y2="102" stroke="#0D0D0D" stroke-width="0.4" stroke-dasharray="1.5 1.5"/>
+    <path d="M 90 102 A 32 32 0 0 0 87.56 89.75" fill="none" stroke="#FF3D12" stroke-width="0.9"/>
+    <text x="27" y="141" font-size="5.6" font-weight="600">θp = 22.5°</text>
+
+    <!-- Mohr's Circle Axes (hairline ink) -->
+    <!-- sigma axis -->
+    <line x1="112" y1="74" x2="282" y2="74" stroke="#0D0D0D" stroke-width="0.55" marker-end="url(#arr-ink)"/>
+    <!-- tau axis (positive downward) -->
+    <line x1="122" y1="6" x2="122" y2="145" stroke="#0D0D0D" stroke-width="0.55" marker-end="url(#arr-ink)"/>
+
+    <!-- Axis labels -->
+    <text x="282" y="83" font-size="5.4" font-weight="600" text-anchor="end">σ (MPa)</text>
+    <text x="125" y="144" font-size="5.4" font-weight="600">+τ (MPa)</text>
+
+    <!-- Mohr's circle -->
+    <circle cx="197" cy="74" r="63.64" fill="none" stroke="#0D0D0D" stroke-width="1.2"/>
+
+    <!-- Diameter X-Y -->
+    <line x1="152" y1="29" x2="242" y2="119" stroke="#0D0D0D" stroke-width="0.8"/>
+
+    <!-- 2*theta_p = 45 deg arc at centre, radius 24mm, from +sigma axis down to CX -->
+    <path d="M 221 74 A 24 24 0 0 1 213.97 90.97" fill="none" stroke="#FF3D12" stroke-width="1.1"/>
+    <text x="223" y="86.5" font-size="5.4" font-weight="700" fill="#0D0D0D">2θp = 45°</text>
+
+    <!-- Centre dot C -->
+    <circle cx="197" cy="74" r="1.6" fill="#0D0D0D"/>
+    <text x="193" y="83" font-size="5.4" font-weight="600" text-anchor="end">C (50, 0)</text>
+
+    <!-- Principal stress points sigma2 and sigma1 -->
+    <circle cx="133.36" cy="74" r="1.8" fill="#0D0D0D"/>
+    <text x="136" y="83" font-size="5.4" font-weight="600">σ₂ = 7.6</text>
+
+    <circle cx="260.64" cy="74" r="1.8" fill="#0D0D0D"/>
+    <text x="256" y="67.5" font-size="5.4" font-weight="600" text-anchor="end">σ₁ = 92.4</text>
+
+    <!-- Point Y (20, -30) -->
+    <circle cx="152" cy="29" r="2.1" fill="#0D0D0D"/>
+    <text x="160" y="30" font-size="5.5" font-weight="600">Y (20, -30)</text>
+
+    <!-- Point X (80, 30): solid signal dot 5mm diameter (r=2.5) -->
+    <circle cx="242" cy="119" r="2.5" fill="#FF3D12"/>
+    <text x="247" y="124" font-size="5.8" font-weight="700">X (80, 30)</text>
+
+    <!-- Radius / tau_max reference note -->
+    <line x1="197" y1="74" x2="197" y2="10.36" stroke="#0D0D0D" stroke-width="0.45" stroke-dasharray="2 1.6"/>
+    <text x="200" y="34" font-size="5.2" font-weight="600">R = 42.43</text>
+  </svg>
+
+  <p class="abs caption">Stress element at 22.5 degrees, Mohr's circle for 80, 20 and 30 MPa.</p>
+
+  <p class="abs block">Crux is a study app for KU engineering units. Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+
+  <div class="abs foot"></div>
+  <p class="abs url">crux.engineeringhub.site</p>
+  <p class="abs by">By the Engineering Study Hub</p>
+  <div class="abs qr"><img src="../../qr.svg" alt="QR code"></div>
+</main>
+</body>
+</html>

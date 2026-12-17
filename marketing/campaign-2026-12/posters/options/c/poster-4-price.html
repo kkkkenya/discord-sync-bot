@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Crux C - 50 bob.</title>
+<style>
+@page { size: A3; margin: 0 }
+@font-face { font-family:"Fraunces"; src:url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2"); font-weight:100 900; }
+@font-face { font-family:"Manrope"; src:url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2"); font-weight:200 800; }
+:root { --paper:#f4ecd8; --grid:#c9dde6; --ink:#1f2a44; --red:#d8452e; --grn:#2f7d5b; --yel:#f2c200; --ink2:#5b6477; }
+*{box-sizing:border-box}
+html,body{margin:0;background:#888;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.poster{width:297mm;height:420mm;overflow:hidden;position:relative;background-color:var(--paper);
+ background-image:linear-gradient(var(--grid) .25mm,transparent .25mm),linear-gradient(90deg,var(--grid) .25mm,transparent .25mm);
+ background-size:6mm 6mm;color:var(--ink);font-family:"Manrope",sans-serif}
+.poster::before{content:"";position:absolute;left:14mm;top:0;bottom:0;width:.5mm;background:var(--red);opacity:.55}
+svg.d{position:absolute;left:0;top:0;width:297mm;height:420mm}
+.hand{font-family:"Ink Free","Segoe Print",cursive}
+h1{position:absolute;left:20mm;top:12mm;margin:0;font-family:"Fraunces",serif;font-weight:700;font-size:46mm;line-height:.92;letter-spacing:-.02em}
+h1 span{background:linear-gradient(transparent 62%,rgba(242,194,0,.7) 62% 92%,transparent 92%)}
+.sub{position:absolute;left:20mm;top:103mm;width:255mm;margin:0;font-weight:700;font-size:7mm;line-height:1.2}
+.foot{position:absolute;left:20mm;right:20mm;bottom:15mm;border-top:.6mm solid var(--ink);padding-top:6mm;display:flex;gap:10mm;align-items:flex-end}
+.what{flex:1}
+.what h2{margin:0 0 3mm;font-family:"Fraunces",serif;font-weight:700;font-size:10.5mm;line-height:1.05}
+.what p{margin:0;font-weight:600;font-size:6mm;line-height:1.28;color:var(--ink)}
+.what p.url{margin:3.5mm 0 0;font-weight:800;font-size:9.5mm}
+.what p.by{margin:1.5mm 0 0;font-weight:600;font-size:5.5mm;color:var(--ink2)}
+.qr{background:#fff;padding:4mm;border:.5mm solid var(--ink);flex:none}
+.qr img{width:48mm;height:48mm;display:block}
+h1{position:absolute;left:20mm;top:14mm;margin:0;font-family:"Fraunces",serif;font-weight:700;font-size:78mm;line-height:.92;letter-spacing:-.02em}
+.sub{position:absolute;left:20mm;top:98mm;width:255mm;margin:0;font-weight:700;font-size:7mm;line-height:1.2}
+.receipt{position:absolute;left:20mm;top:125mm;width:255mm;list-style:none;margin:0;padding:0}
+.receipt li{height:22mm;display:flex;align-items:center;font-weight:700;font-size:8mm;line-height:1.15;color:var(--ink)}
+.receipt .hl{font-size:12mm;background:linear-gradient(transparent 56%,rgba(242,194,0,.7) 56% 92%,transparent 92%);padding:0 1.5mm;margin:0 1mm}
+</style></head><body>
+<main class="poster">
+<svg class="d" viewBox="0 0 297 420">
+<path d="M113.63,52.00 L113.49,56.43 L111.86,60.68 L109.86,64.87 L107.38,69.04 L103.55,72.61 L99.29,75.98 L94.22,78.69 L89.17,81.74 L83.19,83.55 L76.94,84.82 L70.53,85.74 L64.00,85.71 L57.46,85.79 L51.00,85.06 L44.97,83.15 L39.16,81.17 L33.56,78.98 L28.88,75.81 L24.40,72.65 L20.88,68.90 L18.18,64.85 L15.84,60.76 L14.15,56.48 L13.96,52.00 L14.69,47.60 L16.09,43.30 L18.14,39.13 L20.32,34.78 L24.15,31.16 L28.58,27.89 L33.54,24.99 L38.84,22.28 L45.00,20.91 L50.99,18.92 L57.43,18.00 L64.00,18.18 L70.55,18.09 L76.90,19.31 L83.19,20.45 L88.89,22.75 L94.27,25.24 L99.66,27.65 L103.46,31.46 L107.10,35.12 L109.99,39.07 L112.30,43.20 L113.30,47.60 L113.59,52.00 L113.44,56.42 L112.26,60.79 L109.79,64.84" fill="none" stroke="#d8452e" stroke-width="1.2" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M20.10,146.92 L32.14,147.01 L44.29,147.19 L56.43,147.12 L68.57,147.16 L80.71,147.18 L92.86,147.07 L105.00,147.02 L117.14,147.03 L129.29,146.91 L141.43,147.18 L153.57,146.99 L165.71,147.08 L177.86,146.87 L190.00,146.83 L202.14,147.02 L214.29,147.19 L226.43,146.97 L238.57,146.90 L250.71,146.96 L262.86,147.19 L274.95,146.98" fill="none" stroke="#1f2a44" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.5 2.2"/>
+<path d="M20.04,168.95 L32.14,168.99 L44.29,168.88 L56.43,169.13 L68.57,168.84 L80.71,168.85 L92.86,168.96 L105.00,169.10 L117.14,169.12 L129.29,169.17 L141.43,168.97 L153.57,168.84 L165.71,169.01 L177.86,169.10 L190.00,168.99 L202.14,169.07 L214.29,168.99 L226.43,169.01 L238.57,169.17 L250.71,168.96 L262.86,169.01 L275.00,169.10" fill="none" stroke="#1f2a44" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.5 2.2"/>
+<path d="M20.08,190.97 L32.14,190.98 L44.29,190.95 L56.43,190.84 L68.57,190.97 L80.71,191.04 L92.86,190.95 L105.00,191.01 L117.14,190.86 L129.29,191.16 L141.43,191.08 L153.57,190.81 L165.71,190.92 L177.86,191.08 L190.00,191.15 L202.14,191.03 L214.29,190.83 L226.43,191.01 L238.57,190.81 L250.71,190.86 L262.86,190.90 L275.03,190.97" fill="none" stroke="#1f2a44" stroke-width="0.45" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="1.5 2.2"/>
+<text x="20.00" y="252.00" font-size="6.20" fill="#1f2a44" text-anchor="start" class="hand">R(s)</text>
+<path d="M31.92,250.00 L38.75,250.16 L45.45,250.06 M43.19,250.93 L44.35,250.36 L45.54,249.95 M43.37,249.13 L44.40,249.51 L45.40,249.93" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<ellipse cx="50.00" cy="250.00" rx="4.50" ry="4.50" fill="#f2c200" fill-opacity="0.14" stroke="none"/>
+<path d="M54.67,250.00 L54.41,250.88 L54.27,251.77 L53.86,252.58 L53.12,253.12 L52.54,253.80 L51.73,254.17 L50.88,254.44 L50.00,254.45 L49.13,254.39 L48.21,254.32 L47.46,253.81 L46.82,253.18 L46.29,252.48 L45.87,251.71 L45.61,250.87 L45.44,250.00 L45.54,249.11 L45.76,248.24 L46.17,247.44 L46.90,246.90 L47.45,246.18 L48.27,245.81 L49.12,245.60 L50.00,245.40 L50.91,245.42 L51.73,245.81 L52.46,246.33 L53.08,246.92 L53.77,247.48 L54.06,248.32 L54.43,249.12 L54.67,250.00 L54.54,250.90" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="42.50" y="246.50" font-size="6.00" fill="#2f7d5b" text-anchor="middle" class="hand">+</text>
+<text x="44.50" y="261.00" font-size="6.40" fill="#d8452e" text-anchor="middle" class="hand">−</text>
+<path d="M54.43,249.94 L67.02,249.93 M64.72,250.88 L65.89,250.46 L67.00,249.95 M64.71,249.08 L65.93,249.46 L66.95,250.09" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="67.00" y="241.00" width="48.00" height="18.00" fill="#f2c200" fill-opacity="0.16" stroke="none"/>
+<path d="M67.10,240.90 L76.60,241.15 L86.20,241.08 L95.80,241.21 L105.40,241.09 L114.96,241.01 M115.01,241.04 L115.01,250.00 L115.01,259.06 M115.03,259.02 L105.40,258.84 L95.80,259.04 L86.20,259.10 L76.60,259.16 L67.01,258.96 M67.06,258.99 L66.83,250.00 L66.98,241.03" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="91.00" y="248.50" font-size="5.60" fill="#1f2a44" text-anchor="middle" class="hand">G(s) =</text>
+<text x="91.00" y="255.80" font-size="5.60" fill="#1f2a44" text-anchor="middle" class="hand">4 / (s(s+2))</text>
+<path d="M115.06,250.04 L125.50,249.72 L136.05,250.02 M133.84,250.94 L134.94,250.57 L136.01,250.00 M133.88,249.08 L134.87,249.58 L136.04,250.08" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="138.00" y="252.00" font-size="6.20" fill="#1f2a44" text-anchor="start" class="hand">C(s)</text>
+<circle cx="125" cy="250.0" r="1.4" fill="#1f2a44"/>
+<path d="M125.05,249.95 L125.15,258.00 L125.20,266.00 L124.90,274.00 L125.05,282.08" fill="none" stroke="#1f2a44" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M124.98,282.07 L115.62,281.90 L106.25,282.27 L96.88,281.87 L87.50,281.66 L78.12,282.32 L68.75,281.80 L59.38,282.08 L50.03,281.92" fill="none" stroke="#1f2a44" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M50.06,282.03 L49.78,272.93 L49.96,263.87 L50.07,254.82 M50.91,256.95 L50.57,255.86 L49.90,254.90 M49.10,256.97 L49.48,255.88 L50.00,254.85" fill="none" stroke="#1f2a44" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round"/>
+<path d="M164.95,311.93 L165.31,303.00 L164.67,294.00 L165.04,285.00 L165.25,276.00 L164.89,267.00 L165.08,258.00 L164.71,249.00 L164.72,240.00 L165.07,231.02 M166.01,233.36 L165.58,232.17 L165.00,230.99 M164.04,233.34 L164.52,232.21 L164.95,231.08" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="161.00" y="234.00" font-size="6.20" fill="#1f2a44" text-anchor="end" class="hand">y</text>
+<path d="M165.08,311.92 L173.69,311.98 L182.38,312.07 L191.08,311.67 L199.77,311.80 L208.46,311.72 L217.15,311.76 L225.85,312.17 L234.54,312.00 L243.23,312.05 L251.92,312.34 L260.62,311.88 L269.31,312.20 L277.97,312.00 M275.55,312.95 L276.79,312.49 L277.99,311.99 M275.67,310.97 L276.84,311.40 L277.95,312.00" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="280.00" y="314.00" font-size="6.20" fill="#1f2a44" text-anchor="start" class="hand">t</text>
+<path d="M163.48,256.71 L166.46,256.52" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="161.50" y="258.62" font-size="5.60" fill="#1f2a44" text-anchor="end" class="hand">1</text>
+<text x="162.00" y="318.00" font-size="5.60" fill="#1f2a44" text-anchor="middle" class="hand">0</text>
+<path d="M272.02,310.56 L272.04,313.54" fill="none" stroke="#1f2a44" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="272.00" y="319.00" font-size="5.60" fill="#1f2a44" text-anchor="middle" class="hand">6 s</text>
+<path d="M165.01,256.64 L173.92,256.45 L182.83,256.75 L191.75,256.77 L200.67,256.78 L209.58,256.44 L218.50,256.59 L227.42,256.56 L236.33,256.64 L245.25,256.61 L254.17,256.63 L263.08,256.76 L271.93,256.58" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 1.8"/>
+<path d="M165.00,312.00 L169.33,306.14 M169.45,306.19 L171.56,299.64 L173.97,293.16 M174.01,293.09 L176.15,285.67 L178.46,278.21 M178.39,278.28 L180.68,271.60 L182.91,264.98 L187.19,255.32 L191.75,249.80 L196.29,247.70 L197.27,247.44 L200.60,248.18 L205.11,250.07 L209.59,252.56 L214.21,254.79 L218.66,256.39 L222.86,257.41 L227.58,257.97 L231.96,258.18 L236.46,257.68 L240.79,257.46 L245.11,257.12 L249.80,256.53 L254.05,256.41 L258.70,256.26 L263.07,256.47 L267.49,256.55 L272.00,256.47" fill="none" stroke="#1f2a44" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="197.35" cy="247.59" r="1.5" fill="#d8452e"/>
+<text x="204.00" y="241.00" font-size="5.80" fill="#d8452e" text-anchor="start" class="hand">overshoot 16.3 %</text>
+<text x="202.00" y="298.00" font-size="5.80" fill="#2f7d5b" text-anchor="start" class="hand">ωn = 2, ζ = 0.5</text>
+</svg>
+<h1>50 bob.</h1>
+<p class="sub">One semester of Crux. First 7 days free. Sign in with Discord.</p>
+<ul class="receipt">
+ <li><span>Gacrux: <span class="hl">KES 50</span> a semester. 15 AI actions a day.</span></li>
+ <li><span>Mimosa: KES 500 a semester. 40 a day, and more models.</span></li>
+ <li><span>Upgrade: KES 350 from Gacrux to Mimosa.</span></li>
+ <li><span>Exam week: a timed mock and a one-page formula sheet.</span></li>
+</ul>
+<footer class="foot">
+ <div class="what"><h2>Crux is a study app for KU engineering units.</h2>
+ <p>Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+ <p class="url">crux.engineeringhub.site</p><p class="by">By the Engineering Study Hub</p></div>
+ <div class="qr"><img src="../../qr.svg" alt="QR code"></div>
+</footer>
+</main></body></html>

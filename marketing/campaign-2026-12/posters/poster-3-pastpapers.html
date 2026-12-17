@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Crux — You were not pamoja.</title>
+  <style>
+    @page {
+      size: A3 portrait;
+      margin: 0;
+    }
+
+    @font-face {
+      font-family: "Fraunces";
+      src: url("assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");
+      font-weight: 100 900;
+    }
+
+    @font-face {
+      font-family: "Manrope";
+      src: url("assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+      font-weight: 200 800;
+    }
+
+    :root {
+      --yellow: #f2c200;
+      --coral: #e2674a;
+      --ink: #f4efe9;
+      --ink-2: #b9aea3;
+      --dark: #17110d;
+      --paper: #f6f1e7;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0e0a08;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .poster {
+      width: 297mm;
+      height: 420mm;
+      overflow: hidden;
+      padding: 13mm 19mm 14mm 19mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(70% 45% at 92% 4%, rgba(213,109,85,.34), transparent 70%),
+        radial-gradient(65% 45% at 0% 92%, rgba(242,194,0,.17), transparent 70%),
+        linear-gradient(170deg, #1d1511, #0e0a08);
+      color: var(--ink);
+      font-family: "Manrope", sans-serif;
+    }
+
+    .main-stack {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .top-meta {
+      display: flex;
+      align-items: center;
+      gap: 5mm;
+      margin-bottom: 4mm;
+    }
+
+    .step-circle {
+      width: 18mm;
+      height: 18mm;
+      border-radius: 50%;
+      background: var(--yellow);
+      color: var(--dark);
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 10.5mm;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4mm 12mm rgba(0, 0, 0, 0.35);
+      flex: 0 0 auto;
+    }
+
+    .kicker {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 8.5mm;
+      line-height: 1.1;
+      color: var(--yellow);
+      letter-spacing: -0.01em;
+    }
+
+    h1 {
+      margin: 0 0 5.5mm 0;
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 32mm;
+      line-height: 0.97;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .glass-card {
+      border-radius: 10mm;
+      background: rgba(255, 255, 255, .07);
+      border: 0.6mm solid rgba(255, 255, 255, .16);
+      box-shadow: 0 8mm 22mm rgba(0, 0, 0, .45), inset 0 0.6mm 0 rgba(255, 255, 255, .12);
+      padding: 6.5mm 10mm 7mm 10mm;
+    }
+
+    .card-label {
+      margin: 0 0 3mm 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 5.6mm;
+      line-height: 1.1;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--ink-2);
+    }
+
+    .question-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6mm;
+      margin: 0 0 4.5mm 0;
+    }
+
+    .question {
+      margin: 0;
+      flex: 1 1 auto;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 6.35mm;
+      line-height: 1.24;
+      color: var(--ink);
+    }
+
+    .circuit-sketch {
+      flex: 0 0 58mm;
+      display: block;
+    }
+
+    .checkpoints {
+      display: flex;
+      flex-direction: column;
+      gap: 2.8mm;
+    }
+
+    .row-wrap {
+      display: flex;
+      align-items: center;
+      gap: 3.5mm;
+    }
+
+    .step-row {
+      flex: 1 1 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4mm;
+      padding: 3mm 5mm;
+      border-radius: 4mm;
+      background: rgba(255, 255, 255, 0.045);
+      border: 0.5mm solid rgba(255, 255, 255, 0.12);
+    }
+
+    .step-row-left {
+      display: flex;
+      align-items: center;
+      gap: 4mm;
+      min-width: 0;
+    }
+
+    .step-num {
+      flex: 0 0 auto;
+      width: 6.5mm;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 6.2mm;
+      line-height: 1;
+      color: var(--ink-2);
+      text-align: center;
+    }
+
+    .step-text {
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 6.4mm;
+      line-height: 1.16;
+      color: var(--ink);
+    }
+
+    .status-icon {
+      flex: 0 0 auto;
+      width: 6.8mm;
+      height: 6.8mm;
+      display: block;
+    }
+
+    /* Row 3: planted mistake with coral border, coral cross, and yellow Here. pill to its right */
+    .step-row.is-error {
+      background: rgba(226, 103, 74, 0.14);
+      border: 0.75mm solid var(--coral);
+      box-shadow: 0 3mm 10mm rgba(226, 103, 74, 0.18);
+    }
+
+    .step-row.is-error .step-num {
+      color: var(--coral);
+    }
+
+    .step-row.is-error .step-text {
+      font-weight: 700;
+      color: var(--ink);
+    }
+
+    .here-pill {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      padding: 3.3mm 5.5mm;
+      border-radius: 4mm;
+      background: var(--yellow);
+      color: var(--dark);
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 6.7mm;
+      line-height: 1;
+      letter-spacing: -0.01em;
+      box-shadow: 0 3mm 10mm rgba(242, 194, 0, 0.28);
+      white-space: nowrap;
+    }
+
+    /* Row 4: dim */
+    .step-row.is-dim {
+      opacity: 0.4;
+      border-style: dashed;
+    }
+
+    .caption {
+      margin: 5.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 700;
+      font-size: 9.2mm;
+      line-height: 1.22;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .caption b {
+      color: var(--yellow);
+      font-weight: 700;
+    }
+
+    .bottom-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7mm;
+    }
+
+    .crux-blurb {
+      width: 100%;
+      border-left: 1.5mm solid var(--yellow);
+      padding: 0.8mm 0 0.8mm 5.5mm;
+    }
+
+    .crux-blurb-title {
+      margin: 0 0 2.5mm 0;
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 15mm;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .crux-blurb-body {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 7mm;
+      line-height: 1.28;
+      letter-spacing: -0.005em;
+      color: var(--ink-2);
+    }
+
+    .footer {
+      border-top: 0.5mm solid rgba(244, 239, 233, 0.16);
+      padding-top: 7.5mm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 9mm;
+    }
+
+    .footer-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: 1.5mm;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 5.5mm;
+      margin-bottom: 5.5mm;
+    }
+
+    .brand-icon {
+      width: 22mm;
+      height: 22mm;
+      display: block;
+      border-radius: 5mm;
+      border: 0.35mm solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 3mm 10mm rgba(0, 0, 0, 0.4);
+    }
+
+    .brand-name {
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 17.5mm;
+      line-height: 1.0;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .footer-url {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 12.2mm;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .footer-credit {
+      margin: 3.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 6mm;
+      line-height: 1.25;
+      letter-spacing: -0.005em;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+
+    .qr-box {
+      flex: 0 0 auto;
+      background: #ffffff;
+      padding: 5mm;
+      border-radius: 6mm;
+      box-shadow: 0 6mm 18mm rgba(0, 0, 0, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img {
+      width: 72mm;
+      height: 72mm;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <div class="main-stack">
+      <div class="top-meta">
+        <div class="step-circle">2</div>
+        <p class="kicker">CAT week.</p>
+      </div>
+
+      <h1>You were not<br>pamoja.</h1>
+
+      <section class="glass-card" aria-label="Past paper question Q2 with step-by-step check">
+        <p class="card-label">PAST PAPER · Q2</p>
+        <div class="question-row">
+          <p class="question">Two 6 Ω resistors in parallel are in series with a 3 Ω resistor across a 12 V supply. Find the supply current.</p>
+          <svg class="circuit-sketch" viewBox="0 0 260 108" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Circuit with 12 V supply, two 6 ohm resistors in parallel, and a 3 ohm resistor in series">
+            <!-- Left supply wire and 12 V DC source -->
+            <line x1="48" y1="42" x2="48" y2="60" stroke="#f4efe9" stroke-width="2.5" stroke-linecap="round" />
+            <line x1="36" y1="60" x2="60" y2="60" stroke="#f4efe9" stroke-width="2.6" stroke-linecap="round" />
+            <line x1="42" y1="69" x2="54" y2="69" stroke="#f4efe9" stroke-width="4" stroke-linecap="round" />
+            <line x1="48" y1="69" x2="48" y2="96" stroke="#f4efe9" stroke-width="2.5" stroke-linecap="round" />
+            <text x="31" y="69" text-anchor="end" fill="#b9aea3" font-family="Manrope, sans-serif" font-weight="700" font-size="13">12 V</text>
+
+            <!-- Top feed into parallel node -->
+            <line x1="48" y1="42" x2="82" y2="42" stroke="#f4efe9" stroke-width="2.5" stroke-linecap="round" />
+            <circle cx="82" cy="42" r="3" fill="#f4efe9" />
+
+            <!-- Parallel 6 Ω branches -->
+            <!-- Upper 6 Ω -->
+            <polyline points="82,42 82,23 100,23" fill="none" stroke="#f4efe9" stroke-width="2.5" stroke-linejoin="round" />
+            <rect x="100" y="17" width="38" height="12" rx="2" fill="none" stroke="#f4efe9" stroke-width="2.5" />
+            <polyline points="138,23 156,23 156,42" fill="none" stroke="#f4efe9" stroke-width="2.5" stroke-linejoin="round" />
+            <text x="119" y="12" text-anchor="middle" fill="#b9aea3" font-family="Manrope, sans-serif" font-weight="700" font-size="12.5">6 Ω</text>
+
+            <!-- Lower 6 Ω -->
+            <polyline points="82,42 82,61 100,61" fill="none" stroke="#f4efe9" stroke-width="2.5" stroke-linejoin="round" />
+            <rect x="100" y="55" width="38" height="12" rx="2" fill="none" stroke="#f4efe9" stroke-width="2.5" />
+            <polyline points="138,61 156,61 156,42" fill="none" stroke="#f4efe9" stroke-width="2.5" stroke-linejoin="round" />
+            <text x="119" y="82" text-anchor="middle" fill="#b9aea3" font-family="Manrope, sans-serif" font-weight="700" font-size="12.5">6 Ω</text>
+
+            <!-- Rejoin node into series 3 Ω resistor -->
+            <circle cx="156" cy="42" r="3" fill="#f4efe9" />
+            <line x1="156" y1="42" x2="180" y2="42" stroke="#f4efe9" stroke-width="2.5" stroke-linecap="round" />
+            <rect x="180" y="36" width="38" height="12" rx="2" fill="none" stroke="#f4efe9" stroke-width="2.5" />
+            <text x="199" y="29" text-anchor="middle" fill="#b9aea3" font-family="Manrope, sans-serif" font-weight="700" font-size="12.5">3 Ω</text>
+
+            <!-- Return loop -->
+            <polyline points="218,42 242,42 242,96 48,96" fill="none" stroke="#f4efe9" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" />
+          </svg>
+        </div>
+
+        <div class="checkpoints">
+          <div class="row-wrap">
+            <div class="step-row">
+              <div class="step-row-left">
+                <span class="step-num">1</span>
+                <span class="step-text">6 Ω ∥ 6 Ω = 3 Ω</span>
+              </div>
+              <svg class="status-icon" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-label="Correct">
+                <polyline points="5,15 11.5,21.5 23,7.5" fill="none" stroke="#f2c200" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="row-wrap">
+            <div class="step-row">
+              <div class="step-row-left">
+                <span class="step-num">2</span>
+                <span class="step-text">Total R = 3 + 3 = 6 Ω</span>
+              </div>
+              <svg class="status-icon" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-label="Correct">
+                <polyline points="5,15 11.5,21.5 23,7.5" fill="none" stroke="#f2c200" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="row-wrap">
+            <div class="step-row is-error">
+              <div class="step-row-left">
+                <span class="step-num">3</span>
+                <span class="step-text">I = 12 × 6 = 72 A</span>
+              </div>
+              <svg class="status-icon" viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg" aria-label="Wrong">
+                <line x1="7" y1="7" x2="21" y2="21" stroke="#e2674a" stroke-width="3.6" stroke-linecap="round" />
+                <line x1="21" y1="7" x2="7" y2="21" stroke="#e2674a" stroke-width="3.6" stroke-linecap="round" />
+              </svg>
+            </div>
+            <span class="here-pill">Here.</span>
+          </div>
+
+          <div class="row-wrap">
+            <div class="step-row is-dim">
+              <div class="step-row-left">
+                <span class="step-num">4</span>
+                <span class="step-text">Answer</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <p class="caption">Wrong? Mark <b>the step where it broke.</b></p>
+    </div>
+
+    <div class="bottom-group">
+      <section class="crux-blurb" aria-label="What is Crux">
+        <p class="crux-blurb-title">Crux is a study app for KU engineering units.</p>
+        <p class="crux-blurb-body">Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-left">
+          <div class="brand-row">
+            <img class="brand-icon" src="assets/crux-icon.png" alt="Crux icon">
+            <span class="brand-name">Crux</span>
+          </div>
+          <p class="footer-url">crux.engineeringhub.site</p>
+          <p class="footer-credit">By the Engineering Study Hub · sign in with Discord</p>
+        </div>
+        <div class="qr-box">
+          <img src="qr.svg" alt="QR code for crux.engineeringhub.site">
+        </div>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

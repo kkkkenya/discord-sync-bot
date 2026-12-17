@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Crux — Turn the element.</title>
+  <style>
+    @page {
+      size: A3 portrait;
+      margin: 0;
+    }
+
+    @font-face {
+      font-family: "Fraunces";
+      src: url("assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");
+      font-weight: 100 900;
+    }
+
+    @font-face {
+      font-family: "Manrope";
+      src: url("assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+      font-weight: 200 800;
+    }
+
+    :root {
+      --yellow: #f2c200;
+      --coral: #e2674a;
+      --ink: #f4efe9;
+      --ink-2: #b9aea3;
+      --dark: #17110d;
+      --paper: #f6f1e7;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0e0a08;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .poster {
+      width: 297mm;
+      height: 420mm;
+      overflow: hidden;
+      padding: 12mm 19mm 14mm 19mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background:
+        radial-gradient(70% 45% at 92% 4%, rgba(213,109,85,.34), transparent 70%),
+        radial-gradient(65% 45% at 0% 92%, rgba(242,194,0,.17), transparent 70%),
+        linear-gradient(170deg, #1d1511, #0e0a08);
+      color: var(--ink);
+      font-family: "Manrope", sans-serif;
+    }
+
+    .main-stack {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .step-circle {
+      width: 17mm;
+      height: 17mm;
+      border-radius: 50%;
+      background: var(--yellow);
+      color: var(--dark);
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 10mm;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 4mm 12mm rgba(0, 0, 0, 0.35);
+      margin-bottom: 3.5mm;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 31.5mm;
+      line-height: 1.0;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .sub {
+      margin: 3mm 0 5mm 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 500;
+      font-size: 8.2mm;
+      line-height: 1.18;
+      color: var(--ink-2);
+      letter-spacing: -0.005em;
+    }
+
+    .glass-card {
+      border-radius: 10mm;
+      background: rgba(255, 255, 255, .07);
+      border: 0.6mm solid rgba(255, 255, 255, .16);
+      box-shadow: 0 8mm 22mm rgba(0, 0, 0, .45), inset 0 0.6mm 0 rgba(255, 255, 255, .12);
+      padding: 6.5mm 10mm 6.5mm 10mm;
+    }
+
+    .card-label {
+      margin: 0 0 2.5mm 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 5.5mm;
+      line-height: 1.1;
+      text-transform: uppercase;
+      letter-spacing: 0.14em;
+      color: var(--ink-2);
+    }
+
+    .diagram-wrap {
+      width: 100%;
+      margin-bottom: 4.5mm;
+      display: flex;
+      justify-content: center;
+    }
+
+    .diagram-wrap svg {
+      width: 186mm;
+      max-width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    .chips {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 2.8mm 3.8mm;
+      padding-top: 4.5mm;
+      border-top: 0.4mm solid rgba(255, 255, 255, 0.11);
+    }
+
+    .chip {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2.2mm 3.5mm;
+      border-radius: 3.4mm;
+      border: 0.5mm solid var(--yellow);
+      background: rgba(242, 194, 0, 0.06);
+      color: var(--yellow);
+      font-family: "Manrope", sans-serif;
+      font-weight: 700;
+      font-size: 5.8mm;
+      line-height: 1.1;
+      letter-spacing: -0.005em;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .caption {
+      margin: 5.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 700;
+      font-size: 9mm;
+      line-height: 1.22;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+    }
+
+    .caption b {
+      color: var(--yellow);
+      font-weight: 700;
+    }
+
+    .bottom-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7mm;
+    }
+
+    .crux-blurb {
+      width: 100%;
+      border-left: 1.5mm solid var(--yellow);
+      padding: 0.8mm 0 0.8mm 5.5mm;
+    }
+
+    .crux-blurb-title {
+      margin: 0 0 2.5mm 0;
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 15mm;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .crux-blurb-body {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 7mm;
+      line-height: 1.28;
+      letter-spacing: -0.005em;
+      color: var(--ink-2);
+    }
+
+    .footer {
+      border-top: 0.5mm solid rgba(244, 239, 233, 0.16);
+      padding-top: 7.5mm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 9mm;
+    }
+
+    .footer-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: 1.5mm;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 5.5mm;
+      margin-bottom: 5.5mm;
+    }
+
+    .brand-icon {
+      width: 22mm;
+      height: 22mm;
+      display: block;
+      border-radius: 5mm;
+      border: 0.35mm solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 3mm 10mm rgba(0, 0, 0, 0.4);
+    }
+
+    .brand-name {
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 17.5mm;
+      line-height: 1.0;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .footer-url {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 12.2mm;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .footer-credit {
+      margin: 3.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 6mm;
+      line-height: 1.25;
+      letter-spacing: -0.005em;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+
+    .qr-box {
+      flex: 0 0 auto;
+      background: #ffffff;
+      padding: 5mm;
+      border-radius: 6mm;
+      box-shadow: 0 6mm 18mm rgba(0, 0, 0, 0.42);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img {
+      width: 72mm;
+      height: 72mm;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <div class="main-stack">
+      <div class="step-circle">1</div>
+      <h1>Turn the element.</h1>
+      <p class="sub">Watch Mohr's circle answer.</p>
+
+      <section class="glass-card" aria-label="Interactive Mohr's circle for plane stress">
+        <p class="card-label">MOHR'S CIRCLE · PLANE STRESS</p>
+
+        <div class="diagram-wrap">
+          <svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Rotated plane stress element with angle slider and corresponding Mohr's circle">
+            <!-- Left: rotated plane stress element (~18 deg) with yellow stress arrows -->
+            <!-- Subtle horizontal reference axis -->
+            <line x1="40" y1="124" x2="224" y2="124" stroke="rgba(244,239,233,0.18)" stroke-width="2" stroke-dasharray="5 5" />
+
+            <g transform="translate(132 124) rotate(-18)">
+              <!-- Stress element square in ink -->
+              <rect x="-35" y="-35" width="70" height="70" rx="2.5" fill="#f2c200" fill-opacity="0.08" stroke="#f4efe9" stroke-width="3.8" />
+
+              <!-- Shear stress arrows hugging the four faces (in equilibrium) -->
+              <!-- Right face (up) -->
+              <line x1="44" y1="22" x2="44" y2="-15" stroke="#f2c200" stroke-width="3.2" stroke-linecap="round" />
+              <polygon points="44,-24 38.5,-13 49.5,-13" fill="#f2c200" />
+              <!-- Left face (down) -->
+              <line x1="-44" y1="-22" x2="-44" y2="15" stroke="#f2c200" stroke-width="3.2" stroke-linecap="round" />
+              <polygon points="-44,24 -49.5,13 -38.5,13" fill="#f2c200" />
+              <!-- Top face (right) -->
+              <line x1="-22" y1="-44" x2="15" y2="-44" stroke="#f2c200" stroke-width="3.2" stroke-linecap="round" />
+              <polygon points="24,-44 13,-49.5 13,-38.5" fill="#f2c200" />
+              <!-- Bottom face (left) -->
+              <line x1="22" y1="44" x2="-15" y2="44" stroke="#f2c200" stroke-width="3.2" stroke-linecap="round" />
+              <polygon points="-24,44 -13,38.5 -13,49.5" fill="#f2c200" />
+
+              <!-- Normal stress arrows pointing outward in yellow -->
+              <!-- Right (+x') -->
+              <line x1="52" y1="0" x2="75" y2="0" stroke="#f2c200" stroke-width="4.8" stroke-linecap="round" />
+              <polygon points="86,0 71,-8 71,8" fill="#f2c200" />
+              <!-- Left (-x') -->
+              <line x1="-52" y1="0" x2="-75" y2="0" stroke="#f2c200" stroke-width="4.8" stroke-linecap="round" />
+              <polygon points="-86,0 -71,-8 -71,8" fill="#f2c200" />
+              <!-- Top (+y') -->
+              <line x1="0" y1="-52" x2="0" y2="-69" stroke="#f2c200" stroke-width="4.5" stroke-linecap="round" />
+              <polygon points="0,-79 -7.5,-65 7.5,-65" fill="#f2c200" />
+              <!-- Bottom (-y') -->
+              <line x1="0" y1="52" x2="0" y2="69" stroke="#f2c200" stroke-width="4.5" stroke-linecap="round" />
+              <polygon points="0,79 -7.5,65 7.5,65" fill="#f2c200" />
+            </g>
+
+            <!-- Slider track with yellow knob labelled θ -->
+            <line x1="34" y1="268" x2="230" y2="268" stroke="rgba(255,255,255,0.18)" stroke-width="8.5" stroke-linecap="round" />
+            <line x1="34" y1="268" x2="146" y2="268" stroke="#f2c200" stroke-width="8.5" stroke-linecap="round" />
+            <circle cx="146" cy="268" r="20" fill="#f2c200" fill-opacity="0.22" />
+            <circle cx="146" cy="268" r="13" fill="#f2c200" stroke="#17110d" stroke-width="3.2" />
+            <text x="146" y="311" text-anchor="middle" fill="#f2c200" font-family="Manrope, sans-serif" font-weight="800" font-size="22">θ</text>
+
+            <!-- Right: Mohr's circle (origin σ=0, τ=0 at 388,165; scale 2.2 px/MPa; C at 498,165; R=110) -->
+            <!-- Horizontal σ axis -->
+            <line x1="336" y1="165" x2="722" y2="165" stroke="rgba(244,239,233,0.52)" stroke-width="2.8" stroke-linecap="round" />
+            <polygon points="734,165 718,158.5 718,171.5" fill="rgba(244,239,233,0.72)" />
+            <text x="734" y="146" text-anchor="end" fill="#f4efe9" font-family="Manrope, sans-serif" font-weight="700" font-size="20">σ <tspan fill="#b9aea3" font-weight="600" font-size="16">MPa</tspan></text>
+
+            <!-- Vertical τ axis at σ = 0 -->
+            <line x1="388" y1="306" x2="388" y2="24" stroke="rgba(244,239,233,0.52)" stroke-width="2.8" stroke-linecap="round" />
+            <polygon points="388,12 381.5,28 394.5,28" fill="rgba(244,239,233,0.72)" />
+            <text x="372" y="29" text-anchor="end" fill="#f4efe9" font-family="Manrope, sans-serif" font-weight="700" font-size="21">τ</text>
+
+            <!-- Mohr's circle: ink outline, yellow fill at 12% -->
+            <circle cx="498" cy="165" r="110" fill="#f2c200" fill-opacity="0.12" stroke="#f4efe9" stroke-width="4" />
+
+            <!-- Subtle 2θ angle arc from σ axis to CA -->
+            <path d="M 534 165 A 36 36 0 0 0 519.6 136.2" fill="none" stroke="#f2c200" stroke-opacity="0.55" stroke-width="2.2" />
+            <text x="541" y="149" fill="#f2c200" fill-opacity="0.88" font-family="Manrope, sans-serif" font-weight="700" font-size="16">2θ</text>
+
+            <!-- Diameter line joining A(80, 40) -> (564, 77) and B(20, -40) -> (432, 253) -->
+            <line x1="432" y1="253" x2="564" y2="77" stroke="#f2c200" stroke-width="3.8" stroke-linecap="round" />
+
+            <!-- Principal stress points and centre dot -->
+            <circle cx="388" cy="165" r="4.8" fill="#f4efe9" />
+            <circle cx="608" cy="165" r="4.8" fill="#f4efe9" />
+            <circle cx="498" cy="165" r="4.8" fill="#1d1511" stroke="#f4efe9" stroke-width="2.8" />
+
+            <!-- Point A (80, 40) -->
+            <circle cx="564" cy="77" r="13" fill="#f2c200" fill-opacity="0.22" />
+            <circle cx="564" cy="77" r="7" fill="#f2c200" stroke="#17110d" stroke-width="2" />
+            <text x="581" y="75" fill="#f2c200" font-family="Manrope, sans-serif" font-weight="800" font-size="21">A</text>
+
+            <!-- Point B (20, -40) -->
+            <circle cx="432" cy="253" r="13" fill="#f2c200" fill-opacity="0.22" />
+            <circle cx="432" cy="253" r="7" fill="#f2c200" stroke="#17110d" stroke-width="2" />
+            <text x="412" y="271" text-anchor="end" fill="#f2c200" font-family="Manrope, sans-serif" font-weight="800" font-size="21">B</text>
+
+            <!-- Small axis labels -->
+            <text x="376" y="194" text-anchor="end" fill="#f4efe9" font-family="Manrope, sans-serif" font-weight="700" font-size="18">σ<tspan dy="4" font-size="13">2</tspan><tspan dy="-4"> = 0</tspan></text>
+            <text x="502" y="194" text-anchor="start" fill="#b9aea3" font-family="Manrope, sans-serif" font-weight="700" font-size="18">C 50</text>
+            <text x="617" y="194" text-anchor="start" fill="#f4efe9" font-family="Manrope, sans-serif" font-weight="700" font-size="18">σ<tspan dy="4" font-size="13">1</tspan><tspan dy="-4"> = 100</tspan></text>
+          </svg>
+        </div>
+
+        <div class="chips" aria-label="Interactive engineering topics">
+          <span class="chip">Trusses</span>
+          <span class="chip">Circuits</span>
+          <span class="chip">Three-phase</span>
+          <span class="chip">Root locus</span>
+          <span class="chip">Gas cycles</span>
+          <span class="chip">Frames</span>
+        </div>
+      </section>
+
+      <p class="caption">Figures you can <b>move</b>, drawn while the tutor explains.</p>
+    </div>
+
+    <div class="bottom-group">
+      <section class="crux-blurb" aria-label="What is Crux">
+        <p class="crux-blurb-title">Crux is a study app for KU engineering units.</p>
+        <p class="crux-blurb-body">Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+      </section>
+
+      <footer class="footer">
+        <div class="footer-left">
+          <div class="brand-row">
+            <img class="brand-icon" src="assets/crux-icon.png" alt="Crux icon">
+            <span class="brand-name">Crux</span>
+          </div>
+          <p class="footer-url">crux.engineeringhub.site</p>
+          <p class="footer-credit">By the Engineering Study Hub · sign in with Discord</p>
+        </div>
+        <div class="qr-box">
+          <img src="qr.svg" alt="QR code for crux.engineeringhub.site">
+        </div>
+      </footer>
+    </div>
+  </main>
+</body>
+</html>

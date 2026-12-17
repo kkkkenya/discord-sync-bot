@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><title>Crux C - Turn the element (mock)</title>
+<style>
+@page { size: A3; margin: 0 }
+@font-face { font-family:"Fraunces"; src:url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2"); font-weight:100 900; }
+@font-face { font-family:"Manrope"; src:url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2"); font-weight:200 800; }
+:root { --paper:#f4ecd8; --grid:#c9dde6; --ink:#1f2a44; --red:#d8452e; --grn:#2f7d5b; --yel:#f2c200; --ink2:#5b6477; }
+*{box-sizing:border-box}
+html,body{margin:0;background:#888;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.poster{width:297mm;height:420mm;overflow:hidden;position:relative;background-color:var(--paper);
+ background-image:linear-gradient(var(--grid) .25mm,transparent .25mm),linear-gradient(90deg,var(--grid) .25mm,transparent .25mm);
+ background-size:6mm 6mm;color:var(--ink);font-family:"Manrope",sans-serif}
+.poster::before{content:"";position:absolute;left:14mm;top:0;bottom:0;width:.5mm;background:var(--red);opacity:.55}
+svg.d{position:absolute;left:0;top:0;width:297mm;height:420mm}
+.hand{font-family:"Ink Free","Segoe Print",cursive}
+h1{position:absolute;left:20mm;top:12mm;margin:0;font-family:"Fraunces",serif;font-weight:700;font-size:46mm;line-height:.92;letter-spacing:-.02em}
+h1 span{background:linear-gradient(transparent 62%,rgba(242,194,0,.7) 62% 92%,transparent 92%)}
+.sub{position:absolute;left:20mm;top:103mm;width:255mm;margin:0;font-weight:700;font-size:7mm;line-height:1.2}
+.foot{position:absolute;left:20mm;right:20mm;bottom:15mm;border-top:.6mm solid var(--ink);padding-top:6mm;display:flex;gap:10mm;align-items:flex-end}
+.what{flex:1}
+.what h2{margin:0 0 3mm;font-family:"Fraunces",serif;font-weight:700;font-size:10.5mm;line-height:1.05}
+.what p{margin:0;font-weight:600;font-size:6mm;line-height:1.28;color:var(--ink)}
+.what p.url{margin:3.5mm 0 0;font-weight:800;font-size:9.5mm}
+.what p.by{margin:1.5mm 0 0;font-weight:600;font-size:5.5mm;color:var(--ink2)}
+.qr{background:#fff;padding:4mm;border:.5mm solid var(--ink);flex:none}
+.qr img{width:48mm;height:48mm;display:block}
+</style></head><body>
+<main class="poster">
+<svg class="d" viewBox="0 0 297 420" xmlns="http://www.w3.org/2000/svg"><path d="M79.96,199.93 L89.04,200.08 L98.16,199.93 L107.36,199.68 L116.48,199.86 L125.57,199.84 L134.77,200.20 L143.78,200.31 L152.93,199.82 L162.19,199.84 L171.28,200.02 L180.29,199.94 L189.54,199.84 L198.64,199.90 L207.81,199.94 L216.89,199.88 L226.08,200.05 M223.19,201.26 L224.57,200.57 L225.93,200.00 M223.14,198.87 L224.61,199.54 L225.96,200.04" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<text x="228" y="202" font-size="7.80" fill="#1f2a44" text-anchor="start" transform="rotate(0 228 202)" class="hand" >σ</text>
+<path d="M90.02,134.02 L90.09,143.16 L90.05,152.05 L89.93,161.30 L89.80,170.24 L89.82,179.33 L90.09,188.31 L89.79,197.42 L90.13,206.45 L90.04,215.68 L89.91,224.62 L90.01,233.81 L89.70,242.74 L90.08,251.86 L89.91,260.83 L89.98,269.97 M88.85,267.33 L89.38,268.66 L90.04,269.91 M91.25,267.29 L90.57,268.57 L89.98,269.92" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<text x="93" y="274" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 93 274)" class="hand" >τ (down = clockwise)</text>
+<circle cx="150.0" cy="200" r="60.0" fill="#f2c200" fill-opacity=".14"/>
+<path d="M209.64,200.00 L209.09,207.78 L207.59,215.43 L205.06,222.81 L201.67,229.83 L197.30,236.29 L192.18,242.18 L186.38,247.41 L179.91,251.80 L172.95,255.41 L165.52,257.91 L157.87,259.76 L150.00,260.26 L142.15,259.65 L134.41,258.17 L126.94,255.67 L119.88,252.17 L113.39,247.71 L107.36,242.64 L102.17,236.70 L97.99,230.03 L94.59,222.95 L92.26,215.47 L90.79,207.79 L90.27,200.00 L90.85,192.21 L92.23,184.52 L94.94,177.19 L98.41,170.21 L102.49,163.54 L107.71,157.71 L113.62,152.59 L120.02,148.08 L127.09,144.68 L134.44,141.95 L142.13,140.21 L150.00,139.67 L157.87,140.19 L165.59,141.83 L173.06,144.33 L180.09,147.88 L186.73,152.13 L192.57,157.43 L197.77,163.34 L201.97,169.99 L205.34,177.08 L207.96,184.47 L209.47,192.17 L209.88,200.00 L209.31,207.81 L207.76,215.48 L205.22,222.87" fill="none" stroke="#1f2a44" stroke-width="0.8" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M207.58,217.81 L204.68,225.14 L200.80,231.98 L196.14,238.29 L190.74,243.98 L184.61,248.86 L177.96,253.00 L170.81,256.21 L163.25,258.25 L155.54,259.59 L147.71,259.80 L139.93,258.99 L132.36,257.02 L125.07,254.23 L118.17,250.57 L111.80,246.03 L106.06,240.70 L100.96,234.74 L96.71,228.11 L93.45,220.93 L91.26,213.36 L89.93,205.58 L89.65,197.69 L90.69,189.87 L92.38,182.17 L95.17,174.79 L99.01,167.90 L103.70,161.57 L109.21,155.97 L115.41,151.16 L122.03,146.97 L129.26,143.96 L136.73,141.65 L144.46,140.40 L152.28,140.37 L160.04,141.18 L167.69,142.81 L174.99,145.63 L181.82,149.45 L188.18,153.99 L193.92,159.31 L199.11,165.22 L203.27,171.90 L206.35,179.14 L208.84,186.62 L210.17,194.41 L210.30,202.30 L209.39,210.14 L207.59,217.82" fill="none" stroke="#1f2a44" stroke-width="0.35" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M185.93,247.90 L180.72,240.45 L175.12,233.15 L169.48,225.68 L163.69,218.55 L158.18,211.09 L152.94,203.54 L147.35,196.26 L141.89,188.78 L136.07,181.52 L130.36,174.33 L124.91,166.93 L119.53,159.37 L114.01,152.06" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="3 1.6"/>
+<path d="M149.92,200.01 L159.96,199.95 L170.01,200.06 L179.99,200.19 L190.00,200.04 L200.01,199.98 L210.09,200.04" fill="none" stroke="#2f7d5b" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M150.08,200.09 L156.09,208.03 L161.82,216.01 L167.93,223.93 L174.17,231.95 L179.80,240.14 L186.03,247.93" fill="none" stroke="#2f7d5b" stroke-width="0.5" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M172.00,200.00 A22,22 0 0 1 163.20,217.60" fill="none" stroke="#2f7d5b" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<text x="173.5" y="209" font-size="5.98" fill="#2f7d5b" text-anchor="start" transform="rotate(0 173.5 209)" class="hand" >2θp = 53.1°</text>
+<circle cx="186.00" cy="248.00" r="1.5" fill="#d8452e"/>
+<text x="189.0" y="254.0" font-size="6.24" fill="#d8452e" text-anchor="start" transform="rotate(0 189.0 254.0)" class="hand" >X (80, 40)</text>
+<circle cx="114.00" cy="152.00" r="1.5" fill="#d8452e"/>
+<text x="117.0" y="149.0" font-size="6.24" fill="#d8452e" text-anchor="start" transform="rotate(0 117.0 149.0)" class="hand" >Y (20, −40)</text>
+<circle cx="210.00" cy="200.00" r="1.5" fill="#1f2a44"/>
+<text x="211.0" y="196" font-size="6.24" fill="#1f2a44" text-anchor="start" transform="rotate(0 211.0 196)" class="hand" >σ1 = 100</text>
+<circle cx="90.00" cy="200.00" r="1.5" fill="#1f2a44"/>
+<text x="93.0" y="196" font-size="6.24" fill="#1f2a44" text-anchor="start" transform="rotate(0 93.0 196)" class="hand" >σ2 = 0</text>
+<circle cx="150.00" cy="200.00" r="1.5" fill="#1f2a44"/>
+<text x="146.0" y="197" font-size="6.24" fill="#1f2a44" text-anchor="end" transform="rotate(0 146.0 197)" class="hand" >C = 50</text>
+<circle cx="150.0" cy="140.0" r="1.3" fill="#2f7d5b"/>
+<text x="153.0" y="138.0" font-size="5.98" fill="#2f7d5b" text-anchor="start" transform="rotate(0 153.0 138.0)" class="hand" >τmax = 50</text>
+<g transform="rotate(0 45 160)">
+<rect x="31.0" y="146.0" width="28" height="28" fill="#f2c200" fill-opacity=".18" stroke="none"/>
+<path d="M31.08,146.09 L40.42,145.81 L49.76,146.06 L58.93,145.99 M59.00,145.97 L59.15,155.38 L59.30,164.65 L58.90,173.97 M59.02,174.00 L49.76,174.32 L40.25,173.67 L30.91,174.06 M30.95,173.93 L31.04,164.73 L30.79,155.42 L31.01,146.04" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M58.92,159.91 L67.79,160.01 L76.69,160.03 M74.27,160.93 L75.34,160.64 L76.59,159.97 M74.22,159.07 L75.35,159.46 L76.55,159.92" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M30.93,159.91 L22.16,160.11 L13.45,159.96 M15.79,158.92 L14.51,159.47 L13.30,160.05 M15.80,160.95 L14.68,160.43 L13.46,159.99" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M45.00,146.07 L44.95,143.84 L45.10,141.57 M46.08,144.04 L45.51,142.76 L44.91,141.53 M43.90,144.04 L44.38,142.70 L45.07,141.67" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M45.03,173.96 L45.09,176.19 L44.93,178.39 M43.94,176.10 L44.42,177.19 L45.09,178.36 M45.98,175.91 L45.52,177.21 L44.94,178.40" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M60.90,154.35 L61.19,159.91 L60.90,165.56 M59.93,163.22 L60.54,164.44 L61.04,165.68 M61.99,163.17 L61.35,164.41 L61.03,165.51" fill="none" stroke="#2f7d5b" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M29.07,165.68 L29.11,160.06 L28.93,154.40 M30.01,156.86 L29.63,155.59 L29.08,154.44 M28.03,156.74 L28.33,155.53 L28.92,154.47" fill="none" stroke="#2f7d5b" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M50.61,144.03 L45.04,143.93 L39.30,144.06 M41.84,142.99 L40.63,143.40 L39.45,143.95 M41.71,144.97 L40.56,144.51 L39.50,144.00" fill="none" stroke="#2f7d5b" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M39.38,176.00 L45.05,176.12 L50.63,175.92 M48.13,176.96 L49.38,176.56 L50.50,175.91 M48.16,175.02 L49.42,175.49 L50.60,175.99" fill="none" stroke="#2f7d5b" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="18" y="134" font-size="5.72" fill="#1f2a44" text-anchor="start" transform="rotate(0 18 134)" class="hand" >1. as given</text>
+<text x="18" y="196" font-size="5.72" fill="#1f2a44" text-anchor="start" transform="rotate(0 18 196)" class="hand" >2. turn it 26.6°</text>
+<text x="18" y="202" font-size="5.72" fill="#1f2a44" text-anchor="start" transform="rotate(0 18 202)" class="hand" >(half of 53.1°)</text>
+<g transform="rotate(-26.565 45 236)">
+<rect x="31.0" y="222.0" width="28" height="28" fill="#f2c200" fill-opacity=".18" stroke="none"/>
+<path d="M30.99,221.92 L40.27,222.33 L49.57,222.25 L59.06,222.09 M58.99,221.95 L59.26,231.28 L58.88,240.67 L59.09,249.93 M59.06,250.00 L49.71,249.71 L40.33,249.67 L30.90,250.00 M30.99,249.96 L30.75,240.63 L31.10,231.38 L31.07,221.92" fill="none" stroke="#1f2a44" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M59.09,236.04 L69.96,236.18 L80.98,236.10 M78.62,236.98 L79.75,236.40 L80.92,236.07 M78.56,235.07 L79.78,235.45 L80.94,235.97" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M31.09,236.08 L20.03,235.93 L9.09,236.01 M11.44,234.90 L10.17,235.50 L9.03,235.96 M11.30,237.10 L10.16,236.54 L8.96,236.05" fill="none" stroke="#d8452e" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+</g>
+<text x="18" y="272" font-size="5.72" fill="#2f7d5b" text-anchor="start" transform="rotate(0 18 272)" class="hand" >σ1 = 100, σ2 = 0, shear 0</text>
+<path d="M68,180 Q80,196 68,212" fill="none" stroke="#1f2a44" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<path d="M68.10,211.95 L66.21,210.76 L64.48,209.43M67.93,211.94 L69.75,210.19 L71.58,208.60" fill="none" stroke="#1f2a44" stroke-width="0.55" stroke-linecap="round" stroke-linejoin="round" />
+<text x="212" y="150" font-size="5.98" fill="#d8452e" text-anchor="start" transform="rotate(0 212 150)" class="hand" >C = (80 + 20) / 2 = 50</text>
+<text x="212" y="158" font-size="5.98" fill="#d8452e" text-anchor="start" transform="rotate(0 212 158)" class="hand" >R = √(30² + 40²) = 50</text>
+<text x="212" y="166" font-size="5.98" fill="#1f2a44" text-anchor="start" transform="rotate(0 212 166)" class="hand" >σ1,2 = 50 ± 50 = 100, 0</text>
+<text x="212" y="174" font-size="5.98" fill="#1f2a44" text-anchor="start" transform="rotate(0 212 174)" class="hand" >tan 2θp = 80 / 60</text>
+<text x="212" y="182" font-size="5.98" fill="#1f2a44" text-anchor="start" transform="rotate(0 212 182)" class="hand" >MPa, plane stress</text>
+<text x="224" y="222" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 224 222)" class="hand" >check: the circle</text>
+<text x="224" y="228" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 224 228)" class="hand" >passes through X and Y</text>
+<text x="224" y="234" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 224 234)" class="hand" >and both are 50</text>
+<text x="224" y="240" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 224 240)" class="hand" >from C. They are.</text>
+<path d="M39.99,318.93 L48.92,318.81 L57.95,318.75 L67.08,319.08 L75.98,318.98 M76.00,318.98 L69.85,310.00 L64.12,300.87 L58.03,292.07 M57.94,291.95 L52.08,301.06 L45.88,309.95 L39.90,318.91" fill="none" stroke="#1f2a44" stroke-width="0.7" stroke-linecap="round" stroke-linejoin="round" />
+<circle cx="40" cy="319" r="1.1" fill="#1f2a44"/>
+<circle cx="76" cy="319" r="1.1" fill="#1f2a44"/>
+<circle cx="58" cy="292" r="1.1" fill="#1f2a44"/>
+<path d="M58.04,278.08 L58.03,283.90 L57.98,290.09 M57.05,287.68 L57.36,288.76 L57.93,290.00 M59.05,287.69 L58.49,288.84 L57.99,290.01" fill="none" stroke="#d8452e" stroke-width="0.6" stroke-linecap="round" stroke-linejoin="round" />
+<text x="61" y="284" font-size="5.46" fill="#d8452e" text-anchor="start" transform="rotate(0 61 284)" class="hand" >12 kN</text>
+<text x="81" y="301" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 81 301)" class="hand" >AB = 4.0 kN (T)</text>
+<text x="81" y="307" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 81 307)" class="hand" >AC = 7.2 kN (C)</text>
+<text x="81" y="313" font-size="5.46" fill="#1f2a44" text-anchor="start" transform="rotate(0 81 313)" class="hand" >6 kN each support</text></svg>
+<h1>Turn the <span>element.</span></h1>
+<p class="sub">Mohr's circle, drawn as you work it. Turn the element 26.6 degrees and the shear is gone.</p>
+<footer class="foot">
+ <div class="what"><h2>Crux is a study app for KU engineering units.</h2>
+ <p>Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+ <p class="url">crux.engineeringhub.site</p><p class="by">By the Engineering Study Hub</p></div>
+ <div class="qr"><img src="../../qr.svg" alt="QR code"></div>
+</footer>
+</main></body></html>

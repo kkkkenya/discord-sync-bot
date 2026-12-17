@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crux — 50 bob.</title>
+<style>
+@page { size: A3; margin: 0; }
+@font-face {
+  font-family: "Manrope";
+  src: url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+  font-weight: 200 800;
+  font-style: normal;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  background: #F5F4F0;
+  -webkit-print-color-adjust: exact;
+  print-color-adjust: exact;
+}
+.poster {
+  position: relative;
+  width: 297mm;
+  height: 420mm;
+  overflow: hidden;
+  background: #F5F4F0;
+  color: #0D0D0D;
+  font-family: "Manrope", Arial, sans-serif;
+}
+.abs { position: absolute; margin: 0; }
+.mark {
+  left: 15mm;
+  top: 8mm;
+  font-size: 9mm;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+.hero-band {
+  left: 0;
+  top: 20mm;
+  width: 297mm;
+  height: 98mm;
+  background: #FF3D12;
+  border-top: 2mm solid #0D0D0D;
+  border-bottom: 2mm solid #0D0D0D;
+}
+h1 {
+  left: 15mm;
+  top: 31mm;
+  font-size: 72mm;
+  font-weight: 800;
+  letter-spacing: -0.045em;
+  line-height: 1;
+  color: #0D0D0D;
+}
+.price-table {
+  left: 15mm;
+  top: 126mm;
+  width: 267mm;
+  border-top: 2mm solid #0D0D0D;
+}
+.price-row {
+  display: flex;
+  align-items: flex-start;
+  padding: 6.5mm 0;
+  border-bottom: 2mm solid #0D0D0D;
+}
+.col-plan {
+  width: 62mm;
+  font-size: 11mm;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.05;
+}
+.col-price {
+  width: 82mm;
+  padding-right: 6mm;
+}
+.price-num {
+  font-size: 18mm;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  line-height: 0.95;
+}
+.price-unit {
+  margin-top: 1.5mm;
+  font-size: 6mm;
+  font-weight: 700;
+  line-height: 1.1;
+}
+.col-desc {
+  flex: 1;
+  font-size: 7mm;
+  font-weight: 600;
+  line-height: 1.28;
+  padding-top: 1mm;
+}
+.strip-rule {
+  left: 15mm;
+  top: 268mm;
+  width: 267mm;
+  height: 4mm;
+  background: #FF3D12;
+}
+.strip-text {
+  left: 15mm;
+  top: 277mm;
+  width: 267mm;
+  font-size: 9.5mm;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  line-height: 1.15;
+}
+.block {
+  left: 15mm;
+  top: 300mm;
+  width: 195mm;
+  font-size: 7.5mm;
+  font-weight: 600;
+  line-height: 1.28;
+  border-top: 1mm solid #0D0D0D;
+  padding-top: 3.5mm;
+}
+.foot {
+  left: 0;
+  top: 350mm;
+  width: 297mm;
+  height: 70mm;
+  background: #0D0D0D;
+  color: #F5F4F0;
+}
+.url {
+  left: 15mm;
+  top: 372mm;
+  font-size: 13mm;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: #F5F4F0;
+}
+.by {
+  left: 15mm;
+  top: 392mm;
+  font-size: 6.5mm;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #F5F4F0;
+}
+.sign {
+  left: 15mm;
+  top: 401mm;
+  font-size: 6.5mm;
+  font-weight: 600;
+  line-height: 1.15;
+  color: #F5F4F0;
+}
+.qr {
+  left: 232mm;
+  top: 360mm;
+  width: 50mm;
+  height: 50mm;
+  background: #FFFFFF;
+}
+.qr img {
+  width: 50mm;
+  height: 50mm;
+  display: block;
+}
+</style>
+</head>
+<body>
+<main class="poster">
+  <p class="abs mark">Crux</p>
+
+  <div class="abs hero-band"></div>
+  <h1 class="abs">50 bob.</h1>
+
+  <section class="abs price-table">
+    <div class="price-row">
+      <div class="col-plan">Gacrux</div>
+      <div class="col-price">
+        <div class="price-num">KES 50</div>
+        <div class="price-unit">a semester</div>
+      </div>
+      <div class="col-desc">A semester of Crux costs KES 50. That is Gacrux, with 15 AI actions a day.</div>
+    </div>
+
+    <div class="price-row">
+      <div class="col-plan">Mimosa</div>
+      <div class="col-price">
+        <div class="price-num">KES 500</div>
+        <div class="price-unit">a semester</div>
+      </div>
+      <div class="col-desc">Mimosa is KES 500 a semester, with 40 a day and more models.</div>
+    </div>
+
+    <div class="price-row">
+      <div class="col-plan">Upgrade</div>
+      <div class="col-price">
+        <div class="price-num">KES 350</div>
+        <div class="price-unit">Gacrux to Mimosa</div>
+      </div>
+      <div class="col-desc">Upgrading costs KES 350.</div>
+    </div>
+  </section>
+
+  <div class="abs strip-rule"></div>
+  <p class="abs strip-text">The first 7 days are free. Sign in with Discord.</p>
+
+  <p class="abs block">Crux is a study app for KU engineering units. Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+
+  <div class="abs foot"></div>
+  <p class="abs url">crux.engineeringhub.site</p>
+  <p class="abs by">By the Engineering Study Hub</p>
+  <p class="abs sign">Sign in with Discord. The first 7 days are free.</p>
+  <div class="abs qr"><img src="../../qr.svg" alt="QR code"></div>
+</main>
+</body>
+</html>

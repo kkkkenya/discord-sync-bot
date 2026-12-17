@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Crux - Tuko pamoja?</title>
+<style>
+@page{size:A3;margin:0}
+@font-face{font-family:"Fraunces";src:url("../../assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");font-weight:100 900}
+@font-face{font-family:"Manrope";src:url("../../assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");font-weight:200 800}
+:root{--yellow:#f2c200;--coral:#e2674a;--ink:#f4efe9;--ink2:#b9aea3;--dark:#17110d;--glass:rgba(255,255,255,.065);--edge:rgba(255,255,255,.13)}
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;overflow:hidden;background:#0b0806;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+.poster{width:297mm;height:420mm;overflow:hidden;position:relative;display:flex;flex-direction:column;padding:12mm 19mm 12mm;color:var(--ink);font-family:"Manrope",sans-serif;
+ background:radial-gradient(70% 38% at 96% 0%,rgba(226,103,74,.42),transparent 70%),radial-gradient(60% 30% at 0% 100%,rgba(242,194,0,.16),transparent 70%),linear-gradient(175deg,#241813,#17110d 45%,#0f0b08)}
+.poster>*{flex:none}.chat>*{flex:none}
+h1{margin:0;font-family:"Fraunces",serif;font-weight:600;font-size:43mm;line-height:.9;letter-spacing:-.025em}
+.glass{background:var(--glass);border:.4mm solid var(--edge);border-radius:7mm;box-shadow:0 5mm 16mm rgba(0,0,0,.4)}
+.chat{margin-top:5mm;padding:5mm 7mm 5.5mm;display:flex;flex-direction:column;gap:3mm;transform:rotate(-.8deg)}
+.chat-h{display:flex;align-items:center;gap:4mm;font-weight:700;font-size:6mm;color:var(--ink2);padding-bottom:2.8mm;border-bottom:.3mm solid var(--edge)}
+.dot{width:9mm;height:9mm;border-radius:50%;background:var(--coral)}
+.row{display:flex;justify-content:space-between;align-items:flex-start;gap:4mm}
+.msg{max-width:150mm;font-weight:600;font-size:7.4mm;line-height:1.2;padding:2.8mm 5mm;border-radius:5mm;background:rgba(255,255,255,.1);align-self:flex-start}
+.msg small{display:block;font-size:4.6mm;font-weight:700;color:var(--ink2);margin-bottom:.6mm}
+.msg.r{background:var(--yellow);color:var(--dark)}
+.msg.r small{color:rgba(23,17,13,.7)}
+.band{margin:4.5mm -19mm 0;background:var(--yellow);color:var(--dark);text-align:center;padding:3mm 19mm 3.5mm;box-shadow:0 6mm 20mm rgba(0,0,0,.4)}
+.band b{display:block;font-family:"Fraunces",serif;font-weight:800;font-size:36mm;line-height:.9;letter-spacing:-.03em}
+.band span{display:block;font-weight:700;font-size:7.5mm;margin-top:1mm}
+.tutor{margin-top:4.5mm;padding:5mm 7mm 5.5mm;display:flex;gap:6mm;align-items:flex-start}
+.step{flex:0 0 16mm;height:16mm;border-radius:50%;background:var(--yellow);color:var(--dark);font-weight:800;font-size:9mm;display:grid;place-items:center}
+.tutor h2{margin:0;font-family:"Fraunces",serif;font-weight:600;font-size:12mm;line-height:1}
+.tutor .lab{margin:1.5mm 0 2mm;font-size:5mm;font-weight:700;color:var(--ink2)}
+.tutor p.q{margin:0 0 3mm;font-size:6.4mm;font-weight:600;line-height:1.22}
+.opts{display:flex;gap:3mm}
+.opts i{font-style:normal;font-weight:700;font-size:6mm;padding:1.6mm 4.5mm;border-radius:3mm;border:.4mm solid var(--edge)}
+.opts i.on{background:var(--yellow);color:var(--dark);border-color:var(--yellow)}
+.real{margin:3mm 0 2mm;font-weight:700;font-size:8mm}.real b{color:var(--yellow)}
+.bottom{margin-top:auto}
+.blurb{border-left:1.5mm solid var(--yellow);padding-left:5.5mm}
+.blurb h3{margin:0 0 1.5mm;font-family:"Fraunces",serif;font-weight:600;font-size:10mm;line-height:1.05}
+.blurb p{margin:0;font-weight:600;font-size:6.6mm;line-height:1.28;color:var(--ink2)}
+.foot{margin-top:5mm;padding-top:5mm;border-top:.5mm solid rgba(244,239,233,.16);display:flex;justify-content:space-between;align-items:flex-end}
+.brand{display:flex;align-items:center;gap:4mm;margin-bottom:2.5mm}.brand img{width:13mm;height:13mm;border-radius:4mm}.brand span{font-family:"Fraunces",serif;font-weight:600;font-size:11mm}
+.url{margin:0;font-weight:800;font-size:11.5mm;letter-spacing:-.02em}
+.by{margin:2.5mm 0 0;font-weight:600;font-size:6mm;color:var(--ink2)}
+.qr{background:#fff;padding:3mm;border-radius:5mm}.qr img{display:block;width:42mm;height:42mm}
+</style>
+</head>
+<body>
+<main class="poster">
+  <h1>Tuko<br>pamoja?</h1>
+  <section class="glass chat">
+    <div class="chat-h"><span class="dot"></span>Mechanics 2 class group</div>
+    <div class="row">
+      <div class="msg"><small>Lecturer</small>Tuko pamoja?</div>
+      <div class="msg r"><small>Class</small>eeeh</div>
+    </div>
+    <div class="row">
+      <div class="msg"><small>Class rep</small>Is it in the exam?</div>
+      <div class="msg r"><small>Someone</small>Does anyone have last year's CAT?</div>
+    </div>
+    <div class="msg"><small>Someone else</small>sent a photo, page 1 of 40</div>
+  </section>
+  <section class="band"><b>EEEH.</b><span>the whole class, 8 am lecture</span></section>
+  <section class="glass tutor">
+    <div class="step">1</div>
+    <div>
+      <h2>It asks first.</h2>
+      <p class="lab">Mechanics notes, week 4</p>
+      <p class="q">A 10 N force acts 2 m from a pivot. The distance doubles. What happens to the moment?</p>
+      <div class="opts"><i>It halves.</i><i class="on">It doubles.</i><i>Nothing.</i></div>
+    </div>
+  </section>
+  <p class="real">Not “eeeh”. <b>A real answer.</b></p>
+  <div class="bottom">
+    <section class="blurb">
+      <h3>Crux is a study app for KU engineering units.</h3>
+      <p>Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+    </section>
+    <footer class="foot">
+      <div>
+        <div class="brand"><img src="../../assets/crux-icon.png" alt=""><span>Crux</span></div>
+        <p class="url">crux.engineeringhub.site</p>
+        <p class="by">By the Engineering Study Hub</p>
+      </div>
+      <div class="qr"><img src="../../qr.svg" alt="QR"></div>
+    </footer>
+  </div>
+</main>
+</body>
+</html>

@@ -1,0 +1,331 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Crux — Tuko pamoja?</title>
+  <style>
+    @page {
+      size: A3 portrait;
+      margin: 0;
+    }
+
+    @font-face {
+      font-family: "Fraunces";
+      src: url("assets/fonts/fraunces-latin-opsz-normal.woff2") format("woff2");
+      font-weight: 100 900;
+    }
+
+    @font-face {
+      font-family: "Manrope";
+      src: url("assets/fonts/manrope-latin-wght-normal.woff2") format("woff2");
+      font-weight: 200 800;
+    }
+
+    :root {
+      --yellow: #f2c200;
+      --coral: #e2674a;
+      --ink: #f4efe9;
+      --ink-2: #b9aea3;
+      --dark: #17110d;
+      --paper: #f6f1e7;
+    }
+
+    *, *::before, *::after {
+      box-sizing: border-box;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: #0f1712;
+      -webkit-print-color-adjust: exact;
+      print-color-adjust: exact;
+    }
+
+    .poster {
+      width: 297mm;
+      height: 420mm;
+      overflow: hidden;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: linear-gradient(170deg, #1f2e27, #0f1712);
+      color: var(--ink);
+      font-family: "Manrope", sans-serif;
+    }
+
+    /* Subtle chalkboard chalk-dust radial depth without altering the green hue */
+    .poster::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(68% 40% at 32% 18%, rgba(244, 239, 233, 0.045), transparent 72%),
+        radial-gradient(60% 35% at 85% 95%, rgba(0, 0, 0, 0.22), transparent 70%);
+      pointer-events: none;
+    }
+
+    .top-board {
+      position: relative;
+      z-index: 1;
+      padding: 12mm 19mm 11mm 19mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      flex: 1 1 auto;
+    }
+
+    .chalk-formula {
+      margin: 0;
+      font-family: "Fraunces", serif;
+      font-weight: 500;
+      font-size: 11mm;
+      line-height: 1.1;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      opacity: 0.25;
+    }
+
+    .chalk-hook {
+      margin-top: 5mm;
+      margin-bottom: 0;
+    }
+
+    h1 {
+      margin: 0;
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 36mm;
+      line-height: 0.98;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .chalk-sub {
+      margin: 4.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 500;
+      font-size: 8.8mm;
+      line-height: 1.15;
+      color: rgba(244, 239, 233, 0.72);
+      letter-spacing: -0.005em;
+    }
+
+    /* Full-width EEEH yellow punch band */
+    .eeeh-band {
+      position: relative;
+      z-index: 1;
+      width: 100%;
+      background: var(--yellow);
+      color: var(--dark);
+      padding: 10mm 19mm 9.5mm 19mm;
+      text-align: center;
+      box-shadow: 0 8mm 22mm rgba(0, 0, 0, 0.34);
+    }
+
+    .eeeh-word {
+      margin: 0;
+      font-family: "Fraunces", serif;
+      font-weight: 800;
+      font-size: 42mm;
+      line-height: 0.92;
+      letter-spacing: -0.025em;
+      color: var(--dark);
+    }
+
+    .eeeh-sub {
+      margin: 3.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 8.5mm;
+      line-height: 1.15;
+      color: rgba(23, 17, 13, 0.82);
+      letter-spacing: -0.005em;
+    }
+
+    /* Bottom chalkboard response + What is Crux + footer */
+    .bottom-board {
+      position: relative;
+      z-index: 1;
+      padding: 9.5mm 19mm 14mm 19mm;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8mm;
+    }
+
+    .statement {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 700;
+      font-size: 9mm;
+      line-height: 1.25;
+      letter-spacing: -0.01em;
+      color: var(--ink);
+      max-width: 254mm;
+    }
+
+    .statement b {
+      color: var(--yellow);
+      font-weight: 800;
+    }
+
+    .bottom-group {
+      display: flex;
+      flex-direction: column;
+      gap: 7mm;
+    }
+
+    .crux-blurb {
+      width: 100%;
+      border-left: 1.5mm solid var(--yellow);
+      padding: 0.8mm 0 0.8mm 5.5mm;
+    }
+
+    .crux-blurb-title {
+      margin: 0 0 2.5mm 0;
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 15mm;
+      line-height: 1.06;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      text-wrap: balance;
+    }
+
+    .crux-blurb-body {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 7mm;
+      line-height: 1.28;
+      letter-spacing: -0.005em;
+      color: var(--ink-2);
+    }
+
+    .footer {
+      border-top: 0.5mm solid rgba(244, 239, 233, 0.16);
+      padding-top: 7.5mm;
+      display: flex;
+      align-items: flex-end;
+      justify-content: space-between;
+      gap: 9mm;
+    }
+
+    .footer-left {
+      flex: 1 1 auto;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding-bottom: 1.5mm;
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 5.5mm;
+      margin-bottom: 5.5mm;
+    }
+
+    .brand-icon {
+      width: 22mm;
+      height: 22mm;
+      display: block;
+      border-radius: 5mm;
+      border: 0.35mm solid rgba(244, 239, 233, 0.16);
+      box-shadow: 0 3mm 10mm rgba(0, 0, 0, 0.35);
+    }
+
+    .brand-name {
+      font-family: "Fraunces", serif;
+      font-weight: 600;
+      font-size: 17.5mm;
+      line-height: 1.0;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+    }
+
+    .footer-url {
+      margin: 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 800;
+      font-size: 12.2mm;
+      line-height: 1.08;
+      letter-spacing: -0.02em;
+      color: var(--ink);
+      white-space: nowrap;
+    }
+
+    .footer-credit {
+      margin: 3.5mm 0 0 0;
+      font-family: "Manrope", sans-serif;
+      font-weight: 600;
+      font-size: 6mm;
+      line-height: 1.25;
+      letter-spacing: -0.005em;
+      color: var(--ink-2);
+      white-space: nowrap;
+    }
+
+    .qr-box {
+      flex: 0 0 auto;
+      background: #ffffff;
+      padding: 5mm;
+      border-radius: 6mm;
+      box-shadow: 0 6mm 18mm rgba(0, 0, 0, 0.36);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .qr-box img {
+      width: 72mm;
+      height: 72mm;
+      display: block;
+    }
+  </style>
+</head>
+<body>
+  <main class="poster">
+    <section class="top-board">
+      <p class="chalk-formula">PV<sup>γ</sup> = C</p>
+      <div class="chalk-hook">
+        <h1>Tuko<br>pamoja?</h1>
+        <p class="chalk-sub">every lecturer, every week</p>
+      </div>
+    </section>
+
+    <section class="eeeh-band">
+      <p class="eeeh-word">EEEH.</p>
+      <p class="eeeh-sub">the whole class</p>
+    </section>
+
+    <section class="bottom-board">
+      <p class="statement">Crux doesn't take <b>"eeeh"</b> for an answer. It teaches from your unit's own notes and past papers.</p>
+
+      <div class="bottom-group">
+        <section class="crux-blurb" aria-label="What is Crux">
+          <p class="crux-blurb-title">Crux is a study app for KU engineering units.</p>
+          <p class="crux-blurb-body">Its tutor teaches from your unit's own notes and past papers. Then you practise real CAT and exam questions, and it shows where your working went wrong.</p>
+        </section>
+
+        <footer class="footer">
+          <div class="footer-left">
+            <div class="brand-row">
+              <img class="brand-icon" src="assets/crux-icon.png" alt="Crux icon">
+              <span class="brand-name">Crux</span>
+            </div>
+            <p class="footer-url">crux.engineeringhub.site</p>
+            <p class="footer-credit">By the Engineering Study Hub · sign in with Discord</p>
+          </div>
+          <div class="qr-box">
+            <img src="qr.svg" alt="QR code for crux.engineeringhub.site">
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+</body>
+</html>

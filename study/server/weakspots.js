@@ -80,6 +80,16 @@ export function parsePapers(unit) {
   return { questions: n, papers: files.filter(([, e]) => e.paper).length, scanned: scannedOf(unit) };
 }
 
+// Is this row's question really in that Hub file? Only then may what is worked out for it be shared with the class.
+const squash = (t) => String(t || '').replace(/\s+/g, ' ').trim();
+export function fromFile(row, files = library.files) {
+  const e = files[row?.fileId];
+  if (!e?.text || e.local || e.unit !== row.unit || !squash(row.text)) return false;
+  const text = squash(row.text);
+  if (squash(e.text).includes(text)) return true;
+  return (e.paper ? papersOrExercises(e.text) : bookQuestions(e.text)).some((q) => squash(q.text) === text);
+}
+
 // Questions pasted by hand (a scanned paper, or one that isn't on the server). Returns the rows added.
 export function pastePaper(unit, label, text) {
   const topics = data.topics.filter((t) => t.unit === unit);

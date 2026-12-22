@@ -8,6 +8,7 @@ useStore('legacy-study.json');
 const { data } = await import('../server/store.js');
 const { checkAnswer, classExplain, disputeSolution, ensureCheckpoints, explainQuestion } = await import('../server/practice.js');
 const { resetSharedForTests, shareSolution, sharedSolution } = await import('../server/shared.js');
+const { library } = await import('../server/ingest.js');
 
 const Q = 'A solid shaft transmits 50 kW at 300 rpm. Find the torque transmitted by the shaft in kNm.';
 const PASTED = 'A pasted question: a cantilever of length 2 m carries 5 kN at the free end. Find the fixed-end moment.';
@@ -16,6 +17,8 @@ data.paperq.push(
   { id: 'p1', unit: 'EMM 302', fileId: 'paste-abc', source: 'Pasted', type: 'CAT', number: 1, text: PASTED, topicId: 't1', subtopicIds: [], topicFrom: 'auto' },
 );
 const CP = [{ step: 'Angular speed', equation: '2π·300/60', value: '31.4 rad/s', subtopic: '', errorType: 'units' }, { step: 'Torque', equation: '50000/31.4', value: '1.59 kNm', subtopic: '', errorType: 'algebra-calculus' }];
+// g1's paper is a Hub file Crux has read: only such a question's checkpoints are shared
+library.files.f9 = { unit: 'EMM 302', name: 'EMM 302 CAT 1 2024.pdf', paper: true, text: Q };
 const SOLUTION = { breakdown: '## Solution\nT = P/ω = 1.59 kNm', fbd: '', diagram: null, answer: '1.59 kNm', schemeFile: null };
 const noAi = { ready: () => true, solve: async () => { throw new Error('the AI should not be called'); } };
 const cheap = { ready: () => true, solve: async () => ({ answer: '9 kNm', checkpoints: [{ step: 'cheap guess', equation: '', value: '', subtopic: '', errorType: 'units' }] }) };

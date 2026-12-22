@@ -5,9 +5,9 @@ import { aiReady, canRead, clamp, provider } from './ai.js';
 import { makeQuestions, makeStudyMaterial, mapQuestions, markAnswers, suggestSubtopics, suggestTopics, transcribe } from './brain.js';
 import { checkMedia, saveUpload } from './uploads.js';
 import { LOCAL_TYPES, addLocalFile, bookExamples, contextFor, ensureLibrary, library, libraryMeta, localFiles, outlineContext, prepareUnit, remote, removeLocalFile } from './ingest.js';
-import { ALL_UNITS, calendar, filesFor, nextAssessment, searchFiles } from './library.js';
+import { ALL_UNITS, calendar, filesFor, searchFiles } from './library.js';
 import { COURSES, cohortUnits, courses, validCohort } from './cohort.js';
-import { ERROR_TYPES, LEARNER, PUBLIC_ROOMS, STAGES, TBA } from './defs.js';
+import { ERROR_TYPES, LEARNER, PUBLIC_ROOMS, STAGES, TBA, validUnit } from './defs.js';
 import { stageMix, validStage } from './stages.js';
 import { masteryMap, withChange } from './mastery.js';
 
@@ -29,7 +29,7 @@ import { downloadLink } from './downloads.js';
 import { requestScope } from './store.js';
 import { KITS, KIT_FOR, makeKitFor } from './kit.js';
 import { focusCounts, setFocus } from './focus.js';
-import { allClassLists, classHints, classList, confirmHint, listOf, offerList, shareHint } from './shared.js';
+import { allClassLists, classHints, classList, confirmHint, listOf, offerList, removeHint, shareHint } from './shared.js';
 import { findMaterial, topicOf } from './topic-finder.js';
 import { newMaterial } from './inbox.js';
 import { makeGuideFor } from './guide.js';
@@ -41,7 +41,7 @@ import { learnFor, topicPlaces } from './learn-store.js';
 import { aboutStudent, learnerState, learnerUpdate } from './learner-store.js';
 import { KEY_LABEL, askAbout, askPassage, breakOf, checkAnswer, checkPhoto, classExplain, disputeSolution, ensureCheckpoints, explainBatch, explainQuestion, markBroke, savedExplain } from './practice.js';
 import { LISTS, add, data, patch, remove, save } from './store.js';
-import { INTAKE } from './defs.js';
+import { CAPS, INTAKE } from './defs.js';
 import { cleanAnswers, followUps, makePlan, notePlan, planAllowed } from './intake.js';
 
 // The retired flashcards (cards, reviews) stay in study.json but never go to the dashboard; only their count does,
@@ -55,7 +55,7 @@ const state = () => {
     errorTypes: ERROR_TYPES, kits: { names: KITS, forStage: KIT_FOR },
     goals: Object.entries(GOALS).map(([id, g]) => ({ id, name: g.name })),
     styles: Object.entries(STYLES).map(([id, x]) => ({ id, name: x.name })),
-    today, data: shown, calendar, next: nextAssessment(today), plan: todayPlan(today), stats: stats(today),
+    today, data: shown, calendar, plan: todayPlan(today), stats: stats(today),
     retiredCards: cards?.length || 0, coach: coachReady(), ai: aiReady(), media: { image: canRead('image'), audio: canRead('audio') }, provider: provider(), settings: data.settings,
     mastery: masteryMap(today), library: libraryMeta(), board: todayBoard(today),
     next: nextActions(today, { prepared: new Set(Object.values(library.files).filter((e) => e.text).map((e) => e.unit)) }),
@@ -63,11 +63,12 @@ const state = () => {
 };
 
 // every intake model call counts, plans or not (a failed or empty plan used to be free to retry forever)
-const intakeCall = (doc, today) => {
-  const n = doc.intakeCalls?.day === today ? doc.intakeCalls.n : 0;
-  if (n >= INTAKE.callsPerDay) throw Object.assign(new Error("That's enough plan questions for today. Try again tomorrow."), { status: 429 });
-  doc.intakeCalls = { day: today, n: n + 1 };
-  save();
+// The count is the database's (crux_bump), taken before the call: a count kept on the student's document was lost
+// whenever the call failed, and shared by parallel requests.
+const intakeCall = async (ctx) => {
+  if (ctx?.redo) return; // a redo after a save conflict reuses the answer already paid for
+  const used = await bump(ctx?.user || { id: 'local', tier: 'owner' }, 'intake');
+  if (!used.ok) throw Object.assign(new Error("That's enough plan questions for today. Try again tomorrow."), { status: 429 });
 };
 const intakeLimit = () => Object.assign(new Error(`You've made ${INTAKE.perDay} plans today. Try again tomorrow.`), { status: 429 });
 
@@ -90,7 +91,9 @@ const routes = {
   'GET /api/class': async (q, body, ctx) => {
     const unit = q.get('unit');
     const mine = listOf(data, unit);
-    const list = (await offerList(unit, mine, ctx?.user?.id || 'local').catch(() => null)) || await classList(unit).catch(() => null);
+    // only a unit you take, that the university has, can start a class list
+    const offer = data.units.some((u) => u.code === unit) && ALL_UNITS.some((u) => u.codes.includes(unit));
+    const list = (await offerList(unit, offer ? mine : [], ctx?.user?.id || 'local').catch(() => null)) || await classList(unit).catch(() => null);
     return { list, yours: mine.length };
   },
   'POST /api/class/use': async (q, { unit } = {}) => {
@@ -115,11 +118,16 @@ const routes = {
   },
   // class hints: a lecturer hint marked "the whole class heard this", with a count of who heard it too
   'GET /api/class/hints': (q, body, ctx) => classHints(q.get('unit'), ctx?.user?.id || 'local'),
-  'POST /api/class/hints': (q, { unit, kind, text, topicIds = [] } = {}, ctx) => {
+  'POST /api/class/hints': async (q, { unit, kind, text, topicIds = [] } = {}, ctx) => {
     if (!data.units.some((u) => u.code === unit)) throw Object.assign(new Error('Pick one of your units first.'), { status: 400 });
     if (!['focus', 'exclude', 'note'].includes(kind) || !String(text || '').trim()) throw Object.assign(new Error('A hint needs its words and a kind.'), { status: 400 });
     const topics = data.topics.filter((t) => topicIds.includes(t.id)).map((t) => t.name);
+    if (ctx?.user && !(await bump(ctx.user, 'hint')).ok) throw Object.assign(new Error("That's enough class hints for today. Add more tomorrow."), { status: 429 });
     return shareHint(unit, { kind, text, topics }, ctx?.user?.id || 'local');
+  },
+  'POST /api/class/hints/remove': async (q, { id } = {}, ctx) => {
+    if (ctx?.user && ctx.user.tier !== 'owner') throw Object.assign(new Error('Only the owner can remove a class hint.'), { status: 403 });
+    return { removed: await removeHint(id) };
   },
   // "I heard it too": counts you once and copies the hint into your own hints, so it moves your predictions
   'POST /api/class/hints/confirm': async (q, { id } = {}, ctx) => {
@@ -268,6 +276,8 @@ const routes = {
   // brings its date back.
   'PUT /api/units': (q, body) => {
     if (!Array.isArray(body)) throw Object.assign(new Error('expected a list of units'), { status: 400 });
+    // a code already saved may stay: refusing it would stop the student changing their list at all
+    if (!body.every((u) => validUnit(u?.code) || data.units.some((x) => x.code === u?.code))) throw Object.assign(new Error('That is not a unit code.'), { status: 400 });
     const archive = data.settings.unitArchive ||= {};
     const keep = new Set(body.map((u) => u.code));
     for (const u of data.units) if (!keep.has(u.code)) { const { code, title, ...rest } = u; archive[code] = rest; }
@@ -379,7 +389,7 @@ const routes = {
   'POST /api/intake/questions': async (q, body, ctx) => {
     const today = ctx?.today || nairobiDay();
     if (!planAllowed(data, today)) throw intakeLimit();
-    intakeCall(data, today);
+    await intakeCall(ctx);
     return { questions: await followUps(cleanAnswers(body?.answers)) };
   },
   'POST /api/intake/plan': async (q, body, ctx) => {
@@ -387,7 +397,7 @@ const routes = {
     if (!planAllowed(data, today)) throw intakeLimit();
     const answers = cleanAnswers(body?.answers);
     if (!answers.units?.length) throw Object.assign(new Error('Pick at least one unit first.'), { status: 400 });
-    intakeCall(data, today);
+    await intakeCall(ctx);
     const plan = await makePlan(answers, body?.extra, { today });
     if (!plan.weeks.length) throw Object.assign(new Error("Couldn't make a plan from those answers. Try again in a moment."), { status: 502 });
     data.studyPlan = { ...plan, madeAt: today, answers };
@@ -471,8 +481,12 @@ const routes = {
     if (!aiReady()) throw Object.assign(new Error('No AI key for the selected provider. Pick each question\'s topic by hand.'), { status: 400 });
     const topics = data.topics.filter((t) => t.unit === unit);
     if (!topics.length) throw Object.assign(new Error('Add the unit\'s topics in Units first.'), { status: 400 });
-    const todo = data.paperq.filter((x) => x.unit === unit && x.topicFrom !== 'you' && !isBook(x));
-    if (!todo.length) return { mapped: 0 };
+    // the ones no AI has tried come first, so asking again carries on where this stopped
+    const all = data.paperq.filter((x) => x.unit === unit && x.topicFrom !== 'you' && !isBook(x))
+      .sort((a, b) => Number(a.topicFrom === 'ai') - Number(b.topicFrom === 'ai'));
+    if (!all.length) return { mapped: 0 };
+    const todo = all.slice(0, CAPS.mapBatch);
+    const left = all.slice(CAPS.mapBatch).filter((x) => x.topicFrom !== 'ai').length;
     let mapped = 0;
     for (let i = 0; i < todo.length; i += 25) {
       const batch = todo.slice(i, i + 25);
@@ -486,7 +500,7 @@ const routes = {
       }
     }
     save();
-    return { mapped, of: todo.length };
+    return { mapped, of: todo.length, left };
   },
   // A lecturer hint: { unit, text, kind?, topicIds? }. Kind and topics are read from the wording unless given.
   'POST /api/hints': (q, body) => {
@@ -522,7 +536,7 @@ const routes = {
     if (!aiReady()) throw Object.assign(new Error('No AI key for the selected provider. Pick another provider in the top bar, or add the key.'), { status: 400 });
     if (!data.units.some((u) => u.code === unit)) throw Object.assign(new Error('Pick one of your units first.'), { status: 400 });
     if (!topic?.trim() || !text?.trim()) throw Object.assign(new Error('A topic and some notes are needed.'), { status: 400 });
-    const { questions } = await makeStudyMaterial({ unit, topic: topic.trim(), text: text.trim(), context: contextFor(unit, topic) });
+    const { questions } = await makeStudyMaterial({ unit, topic: topic.trim(), text: text.trim().slice(0, CAPS.notes), context: contextFor(unit, topic) });
     for (const qq of questions) add('questions', { unit, topic: topic.trim(), q: qq.q, a: qq.a, marks: clamp(qq.marks, 5, 25), from: 'notes' });
     return { questions: questions.length };
   },
@@ -569,7 +583,8 @@ async function teachBack({ unit, topic, text, audio }) {
   let feedback = null;
   let error = null;
   if (coachReady()) { try { feedback = await coach({ unit, topic, text, about: aboutStudent() }); } catch (e) { error = e.message; } }
-  const item = add('teach', { unit, topic, text, feedback, ...(audio && { audio, spoken: true }) });
+  // audio: the saved recording's path, null when spoken but not kept, undefined when typed
+  const item = add('teach', { unit, topic, text, feedback, ...(audio !== undefined && { spoken: true, ...(audio && { audio }) }) });
   const tp = data.topics.find((x) => x.unit === unit && x.name.toLowerCase() === topic.toLowerCase());
   if (tp) { tp.taughtAt = item.at; save(); }
   return { item, error, flags: teachFlags(unit, topic, feedback) };
@@ -641,7 +656,14 @@ const CHECKS = {
     return out;
   },
   // a topic you pick for a past-paper question is yours: re-reading the papers won't change it
-  paperq: (b) => ('topicId' in b ? { ...b, topicFrom: 'you' } : b),
+  // the questions themselves come from the files (parsePapers, pastePaper): text, file and answer key are not editable
+  paperq: (b, opts) => {
+    if (opts?.create) throw Object.assign(new Error('Questions come from your past papers: paste them in Predict.'), { status: 400 });
+    const out = {};
+    if ('topicId' in b) Object.assign(out, { topicId: typeof b.topicId === 'string' ? b.topicId : null, topicFrom: 'you' });
+    if (Array.isArray(b.subtopicIds)) out.subtopicIds = b.subtopicIds.filter((id) => data.subtopics.some((s) => s.id === id));
+    return out;
+  },
   subtopics: (b, opts) => {
     const out = checkSubtopic(b, opts);
     if ('audit' in b && !opts?.create) Object.assign(out, { auditAt: new Date().toISOString(), auditFrom: 'you' });
@@ -655,7 +677,7 @@ async function importData(file, userId) {
   if (!doc || typeof doc !== 'object' || !Array.isArray(doc.units)) throw Object.assign(new Error("That isn't a Crux export (the file from Export my data)."), { status: 400 });
   const added = {};
   const units = new Set(data.units.map((u) => u.code));
-  for (const u of doc.units) if (u?.code && !units.has(u.code)) { data.units.push(u); units.add(u.code); added.units = (added.units || 0) + 1; }
+  for (const u of doc.units) if (validUnit(u?.code) && !units.has(u.code)) { data.units.push(u); units.add(u.code); added.units = (added.units || 0) + 1; }
   // the learner file's notes and hidden lines come back where they're missing (at most the note limit)
   const have = new Set((data.learner?.notes || []).map((n) => n.id));
   for (const n of doc.learner?.notes || []) if (n?.id && !have.has(n.id) && data.learner.notes.length < LEARNER.notes) { data.learner.notes.push(n); have.add(n.id); added.learnerNotes = (added.learnerNotes || 0) + 1; }
@@ -663,7 +685,9 @@ async function importData(file, userId) {
   for (const list of [...LISTS, 'attempts']) {
     if (!Array.isArray(doc[list]) || !Array.isArray(data[list])) continue;
     const have = new Set(data[list].map((x) => x?.id));
-    for (const x of doc[list]) if (x?.id && !have.has(x.id)) { data[list].push(x); have.add(x.id); added[list] = (added[list] || 0) + 1; }
+    // what comes back from a file is marked, so nothing worked out for it is ever shared with the class (practice.js)
+    const mark = list === 'paperq' || list === 'attempts';
+    for (const x of doc[list]) if (x?.id && !have.has(x.id)) { data[list].push(mark ? { ...x, imported: true } : x); have.add(x.id); added[list] = (added[list] || 0) + 1; }
   }
   const notes = Array.isArray(file.notes) && file.notes.length && userId ? await importNotes(userId, file.notes, data.units.map((u) => u.code)) : null;
   save();
@@ -679,11 +703,22 @@ const READS_NOTES = /^\/api\/(learn|teach|notes$|mocks|subtopics\/suggest|topics
 const USES_AI = /^\/api\/(teach(\/audio)?|notes|mocks(\/[\w-]+\/submit)?|subtopics\/suggest|topics\/suggest|materials\/make|attempts\/(check|photo|checkpoints|explain|explain-batch|ask)|ask\/passage|learn\/guide|predict\/map)$/;
 export const AI_LIMIT_MESSAGE = "Today's AI limit is used. Take this pack to any AI.";
 
+// Refuses oversized input. These carry files and have their own limits:
+const OWN_LIMIT = /^\/api\/(import|notes\/import|library\/upload|attempts\/photo|teach\/audio)$/;
+function checkSize(pathname, body) {
+  if (!body || OWN_LIMIT.test(pathname)) return;
+  const tooLong = (max) => typeof body.text === 'string' && body.text.length > max;
+  if (JSON.stringify(body).length > CAPS.body || (pathname === '/api/teach' && tooLong(CAPS.teach)) || (pathname === '/api/notes' && tooLong(CAPS.notes))) {
+    throw Object.assign(new Error('That is too long. Cut it down and try again.'), { status: 413 });
+  }
+}
+
 export async function dispatch(method, pathname, query, body, ctx) {
   const scope = requestScope();
   if (scope && ctx?.user) scope.user = ctx.user; // the provider choice depends on the tier (ai.js)
   if (scope && ctx?.memo) scope.memo = ctx.memo; // AI answers kept for a redo after a save conflict
   if (scope && ctx?.aiNotes) scope.aiNotes = ctx.aiNotes; // "DeepSeek is busy, so Gemini answered." (ai.js, Track H3)
+  checkSize(pathname, body); // before an AI action is counted
   if (method === 'POST' && USES_AI.test(pathname) && ctx?.user && aiReady() && !ctx.redo) {
     const used = await bump(ctx.user, 'ai');
     if (!used.ok) throw Object.assign(new Error(AI_LIMIT_MESSAGE), { status: 429, limit: 'ai' });

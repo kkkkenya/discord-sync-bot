@@ -82,7 +82,8 @@ export function makeRouter(docs, deps = { db, member: memberOf }) {
       return r;
     } catch (e) {
       if (!e.status) console.error(e);
-      return json({ error: e.message, ...(e.resetsAt && { resetsAt: e.resetsAt }), ...(e.code && e.action && { code: e.code, action: e.action }), ...(e.waitSeconds != null && { waitSeconds: e.waitSeconds }) }, e.status || 500);
+      // no status = something broke inside: the message can carry table names and paths, so it stays in the log
+      return json({ error: e.status ? e.message : 'Something went wrong on our side. Try again.', ...(e.resetsAt && { resetsAt: e.resetsAt }), ...(e.code && e.action && { code: e.code, action: e.action }), ...(e.waitSeconds != null && { waitSeconds: e.waitSeconds }) }, e.status || 500);
     }
   };
 }

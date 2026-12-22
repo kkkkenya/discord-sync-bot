@@ -4,6 +4,7 @@
 import { aiReady } from './ai.js';
 import { makeKit } from './brain.js';
 import { contextFor } from './ingest.js';
+import { unitTitle } from './library.js';
 import { predictFor, unitStage, weakspotsFor } from './plan.js';
 import { SHARED_KITS, kitKey, shareKit, sharedKit } from './shared.js';
 import { add, data } from './store.js';
@@ -49,20 +50,23 @@ export async function makeKitFor({ unit, kind, topicId, fresh = false }, { make 
   if (k === 'ladder' && !topic) throw bad('Add the unit\'s topics first (Units → Suggest topics).');
   // ladders and recipes are shared per unit, stage and topic: a classmate's copy is reused unless you ask for a fresh one
   const key = SHARED_KITS.includes(k) ? kitKey(unit, k, stage, topic?.name || '') : null;
-  const known = key && !fresh ? await shared.get(key) : null;
+  // "fresh" makes this student their own copy; only a first make is published for the class
+  const publish = Boolean(key) && !fresh;
+  const known = publish ? await shared.get(key) : null;
   if (known) return add('materials', { unit, topicId: topic?.id || null, kind: k, stage, content: known, edited: false, shared: true });
   if (!ready()) return { needKey: true, goal: KITS[k].goal, message: `No AI key, so it can't be made here. The Prompt Builder makes the same thing ("${KITS[k].name}") in any AI chat.` };
   const subs = data.subtopics.filter((s) => s.unit === unit && (!topic || s.topicId === topic.id));
   const content = await make({
     kind: k,
-    unit: `${u.code} ${u.title || ''}`.trim(),
+    unit: `${u.code} ${(publish ? unitTitle(u.code) : u.title) || ''}`.trim(),
     topic: topic?.name || '',
     focus: (topic ? [topic.name] : ranked.slice(0, k === 'sheet' ? 6 : 4).map((r) => r.name)),
-    subtopics: subs.map((s) => `${s.name} (${s.audit || 'untested'})`),
-    traps: errors.counts.map((e) => `${e.label} (${e.n}×)`),
-    context: contextFor(unit, topic?.name || ranked[0]?.name || '', 10000),
+    // what the class will see is made from Hub files: no sub-topic names, mistakes or notes of this student's
+    subtopics: publish ? [] : subs.map((s) => `${s.name} (${s.audit || 'untested'})`),
+    traps: publish ? [] : errors.counts.map((e) => `${e.label} (${e.n}×)`),
+    context: contextFor(unit, topic?.name || ranked[0]?.name || '', 10000, { hubOnly: publish }),
     questions: k === 'sheet' ? sheetQuestions(unit, topic ? [topic.id] : ranked.slice(0, 6).map((r) => r.topicId)) : '',
   });
-  if (key) await shared.put(key, unit, content);
+  if (publish) await shared.put(key, unit, content);
   return add('materials', { unit, topicId: topic?.id || null, kind: k, stage, content, edited: false });
 }

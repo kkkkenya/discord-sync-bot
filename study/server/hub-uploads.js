@@ -3,9 +3,11 @@
 // dumper on the hub PC collects it into Drop, which turns it into a PDF if needed and posts it to the unit
 // (pc/src/uploader/fromcrux.js). Files sent together arrive as one batch (photos of one paper become one PDF).
 import { db, enc } from '../../lib/db.js';
+import { validUnit } from './defs.js';
 import { REWARD } from '../../lib/rewards.js';
 import { isScheme } from './predict.js';
 import { data } from './store.js';
+import { count } from './usage.js';
 
 export const BUCKET = 'crux-uploads';
 export const MAX_BYTES = 50 * 1024 * 1024;
@@ -80,7 +82,7 @@ export function schemeName(unit, name, scheme) {
 export async function startUpload(body, user, { store = storage } = {}) {
   if (!process.env.SUPABASE_URL) throw bad('Adding files for the hub works on crux.engineeringhub.site.');
   const unit = data.units.find((u) => u.code === body.unit);
-  if (!unit) throw bad('Pick one of your units first.');
+  if (!unit || !validUnit(unit.code)) throw bad('Pick one of your units first.');
   if (!TYPES.test(safe(body.name))) throw bad('PDFs, photos (JPG, PNG), PowerPoint and Word files only.');
   const name = body.scheme ? schemeName(unit.code, safe(body.name), body.scheme) : safe(body.name);
   const size = Number(body.size) || 0;
@@ -89,6 +91,8 @@ export async function startUpload(body, user, { store = storage } = {}) {
   const today = await db.select('crux_uploads', `user_id=eq.${enc(user.id)}&created_at=gt.${enc(since)}&select=id`);
   if (today.length >= PER_DAY) throw bad(`That's ${PER_DAY} files today. Add more tomorrow, or send them to a class rep.`, 429);
   const batch = String(body.batch || Date.now()).replace(/[^\w-]/g, '').slice(0, 40) || String(Date.now());
+  // the same number counted atomically (by Nairobi day), for requests sent together
+  if (!(await count(user.id, 'upload', PER_DAY)).ok) throw bad(`That's ${PER_DAY} files today. Add more tomorrow, or send them to a class rep.`, 429);
   const path = `${unit.code.replace(' ', '-')}/${batch}/${Date.now().toString(36)}-${storageKey(name)}`;
   const signed = await store('POST', `/object/upload/sign/${BUCKET}/${path.split('/').map(enc).join('/')}`);
   const [row] = await db.insert('crux_uploads', [{ user_id: user.id, user_name: user.name, unit_code: unit.code, batch, name, path, size, status: 'uploading' }]);

@@ -59,7 +59,16 @@ const localAs = (req) => {
   return name ? { id: `local-${decodeURIComponent(name)}`, name: decodeURIComponent(name).slice(0, 30), tier: 'owner' } : null;
 };
 
+// No sign-in here, so only this computer's own pages may talk to it: another site's page has its Origin, and a name
+// rebound to 127.0.0.1 has its Host.
+const LOCAL = new Set(['localhost', '127.0.0.1', '[::1]']);
+const isLocal = (address) => { try { return LOCAL.has(new URL(address).hostname); } catch { return false; } };
+
 createServer(async (req, res) => {
+  if (!isLocal(`http://${req.headers.host}`) || (req.headers.origin !== undefined && !isLocal(req.headers.origin))) {
+    res.writeHead(403, { 'Content-Type': 'application/json' }).end(JSON.stringify({ error: 'This Crux only answers this computer.' }));
+    return;
+  }
   const url = new URL(req.url, 'http://localhost');
   if (url.pathname.startsWith('/api/')) {
     try {
@@ -109,7 +118,9 @@ createServer(async (req, res) => {
     }
     return;
   }
-  let file = new URL(`.${decodeURIComponent(url.pathname)}`, DIST);
+  let path;
+  try { path = decodeURIComponent(url.pathname); } catch { return res.writeHead(400).end('Bad address'); }
+  let file = new URL(`.${path}`, DIST);
   if (!file.href.startsWith(DIST.href) || !existsSync(file) || statSync(file).isDirectory()) file = new URL('index.html', DIST);
   if (!existsSync(file)) return res.writeHead(500).end('Crux is not built. Run: npm run build');
   res.writeHead(200, { 'Content-Type': TYPES[extname(file.pathname)] || 'application/octet-stream' });

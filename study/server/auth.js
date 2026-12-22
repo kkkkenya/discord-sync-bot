@@ -22,10 +22,16 @@ export function tierFor(member, userId, ownerId = process.env.OWNER_ID) {
 }
 
 export const sessionCookie = (user, now = Date.now()) => cookieHeader('crux_session',
-  sign({ id: user.id, name: user.name, tier: user.tier, ...(user.avatar && { avatar: user.avatar }), checked: now, exp: now + SESSION_DAYS * 864e5 }), SESSION_DAYS * 86400);
+  sign({ kind: 'session', id: user.id, name: user.name, tier: user.tier, ...(user.avatar && { avatar: user.avatar }), checked: now, exp: now + SESSION_DAYS * 864e5 }), SESSION_DAYS * 86400);
 // a Discord user's picture (Today's greeting), or null when they use the default one
 export const avatarOf = (u) => (u?.id && u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=96` : null);
-export const readSession = (request) => verify(readCookie(request, 'crux_session'));
+// Only a session opens the web app: the same key signs relay keys ('ai') and sign-in states ('state'). Cookies from
+// before 'kind' have an id and none; they stay good until they expire.
+const TIERS = new Set(['none', 'trial', 'basic', 'premium', 'vvip', 'owner']);
+export const readSession = (request) => {
+  const s = verify(readCookie(request, 'crux_session'));
+  return s && typeof s.id === 'string' && s.id && (!s.kind || s.kind === 'session') && TIERS.has(s.tier) ? s : null;
+};
 
 // The member's server record (roles, nickname), or null when they aren't in the server.
 export async function memberOf(userId, botToken = process.env.DISCORD_TOKEN) {
@@ -51,8 +57,11 @@ export const rememberUser = async (db, user) => {
 // The sign-in's state is signed and lasts 15 minutes, so Discord's reply is accepted in whichever browser it opens:
 // on phones the Discord app and its 2FA step often hand back to a different tab or browser than the one that started.
 const STATE_MS = 15 * 60e3;
-export const signInState = (now = Date.now()) => sign({ n: randomBytes(12).toString('hex'), exp: now + STATE_MS });
-export const stateOk = (state) => Boolean(state && verify(state)?.n);
+export const signInState = (now = Date.now()) => sign({ kind: 'state', n: randomBytes(12).toString('hex'), exp: now + STATE_MS });
+export const stateOk = (state) => {
+  const s = state ? verify(state) : null;
+  return s?.kind === 'state' && Boolean(s.n);
+};
 
 const redirect = (to, cookies = []) => {
   const headers = new Headers({ Location: to });

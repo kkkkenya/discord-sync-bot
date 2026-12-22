@@ -15,12 +15,18 @@ export async function bump(user, kind) {
   const limit = limitFor(kind, user?.tier);
   if (limit === Infinity) return { ok: true, used: 0, limit };
   if (!limit) return { ok: false, used: 0, limit };
+  return count(user.id, kind, limit);
+}
+
+// The atomic count itself (crux_bump): one more of `kind` today unless `limit` is reached. A kind may carry the hour or
+// minute for a shorter window.
+export async function count(userId, kind, limit) {
   const day = nairobiDay();
   if (remote()) {
-    const n = await db.rpc('crux_bump', { p_user: user.id, p_day: day, p_kind: kind, p_limit: limit });
+    const n = await db.rpc('crux_bump', { p_user: userId, p_day: day, p_kind: kind, p_limit: limit });
     return n === null ? { ok: false, used: limit, limit } : { ok: true, used: n, limit };
   }
-  const k = `${user.id}|${day}|${kind}`;
+  const k = `${userId}|${day}|${kind}`;
   const n = memory.get(k) || 0;
   if (n >= limit) return { ok: false, used: n, limit };
   memory.set(k, n + 1);

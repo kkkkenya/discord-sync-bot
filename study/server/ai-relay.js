@@ -13,7 +13,8 @@ import { nairobiDay } from './plan.js';
 import { becauseOf, classify, logAiError } from './ai-errors.js';
 import { compatPayload, fold, foldStream, GEMINI_CHAIN, GEMINI_MAIN, GEMINI_OLD, unfold } from './gemini-compat.js';
 import { ANTHROPIC_URL, ANTHROPIC_VERSION, messageToOpenAI, streamToOpenAI, toMessages } from './anthropic-compat.js';
-import { capReached, capsFrom, CAP_SAY, record } from './ledger.js';
+import { capsFrom, CAP_SAY, holdSpend, record } from './ledger.js';
+import { count } from './usage.js';
 import { claudeUsage, costOf, openaiUsage, pricePerM } from './prices.js';
 
 const UPSTREAM = {
@@ -101,6 +102,10 @@ const usageRow = async (store, userId, day) => (await store.select('crux_ai_usag
 const saveUsage = (store, userId, day, patch) => store.upsert('crux_ai_usage', [{ user_id: userId, day, ...patch }], 'user_id,day');
 // Background calls (figure maker, PDF reader, compaction) have their own daily cap: this many per answer of the plan.
 export const BACKGROUND_PER_ANSWER = 4;
+// The app says which calls are background, so they are only worth a short answer: otherwise the header turns the
+// background allowance into four more full answers each (audit M3). The owner is not held to it.
+export const BACKGROUND_MAX_TOKENS = 8192;
+export const PAID_PER_MINUTE = 30; // paid calls one student can start in a minute, counted across instances
 /** Atomic count in the database (supabase/crux.sql crux_ai_take): one more answer or background call, or null when the
  * cap is reached. A read-then-write would let parallel calls share one count. `kind`: 'answers' | 'background'. */
 async function take(store, userId, day, kind, cap) {
@@ -187,6 +192,11 @@ export async function relayCall({ user: who, body, purpose = 'answer', signal, u
       return fail("Today's background work on your plan is used up. It resets at midnight, Nairobi time.", 429, 'background_limit', { action: 'wait' });
     }
   }
+  // the most one answer from this model may be
+  const outTokens = (spec) => {
+    const most = background && !plan.unlimited ? Math.min(spec.maxTokens, BACKGROUND_MAX_TOKENS) : spec.maxTokens;
+    return Math.min(Number(body.max_tokens) || most, most);
+  };
   const failed = (response) => { if (atomic && taken !== null) giveBack(store, who.id, day, counted ? 'answers' : 'background'); return response; };
 
   // Track H3: the asked model, then (when it fails for a reason that isn't the student's) the plan's next live
@@ -194,10 +204,17 @@ export async function relayCall({ user: who, body, purpose = 'answer', signal, u
   // Paid models are never a fallback: a failure moves to a free model, so money is only spent on what was picked.
   const order = [model, ...plan.models.filter((id) => id !== model && !MODELS[id].off && !MODELS[id].paid)].filter((id) => env[UPSTREAM[MODELS[id].provider].key] && available(id, env));
   if (!order.length || order[0] !== model) return failed(fail('This model is not set up on Crux yet. Pick another model in the list.', 503, 'not_ready', { action: 'switch' }));
+  let release = () => {};
   if (MODELS[model].paid) {
-    let why;
-    try { why = await capReached(store, who.id, day, env); } catch (e) { console.error('crux_ai_spend:', e.message); return failed(fail('This model is not set up on Crux yet. Pick another model in the list.', 503, 'not_ready', { action: 'switch' })); }
-    if (why) return failed(plainAnswer(CAP_SAY[why], model, body.stream));
+    let held;
+    try {
+      // what this call could cost at most: the input as sent, and every output token it may use
+      const worst = costOf(model, { fresh: Math.ceil(JSON.stringify(body.messages || []).length / 4), write5m: 0, write1h: 0, read: 0, out: outTokens(MODELS[model]) });
+      if (!(await count(who.id, `paid-${new Date(now()).toISOString().slice(11, 16)}`, PAID_PER_MINUTE)).ok) return failed(fail('Too many requests at once. Wait a minute and try again.', 429, 'rate_limit', { action: 'wait', wait_seconds: 60 }, { 'Retry-After': '60' }));
+      held = await holdSpend(store, who.id, day, env, worst);
+    } catch (e) { console.error('crux_ai_spend:', e.message); return failed(fail('This model is not set up on Crux yet. Pick another model in the list.', 503, 'not_ready', { action: 'switch' })); }
+    if (held.why) return failed(plainAnswer(CAP_SAY[held.why], model, body.stream));
+    release = held.release;
   }
   const ttl = env.CRUX_CLAUDE_CACHE_TTL === '1h' ? '1h' : '5m';
   const effort = effortFor(plan, body.reasoning_effort);
@@ -206,8 +223,9 @@ export async function relayCall({ user: who, body, purpose = 'answer', signal, u
   for (const id of order) {
     const spec = MODELS[id];
     const up = UPSTREAM[spec.provider];
-    const out = { ...body, model: id, max_tokens: Math.min(Number(body.max_tokens) || spec.maxTokens, spec.maxTokens) };
+    const out = { ...body, model: id, max_tokens: outTokens(spec) };
     delete out.max_completion_tokens;
+    delete out.n; // one answer a call
     let sent = spec.reasoning === false ? null : providerEffort(spec.provider, effort);
     if (spec.provider === 'anthropic' && !['low', 'medium', 'high'].includes(sent)) sent = null;
     if (sent && spec.provider !== 'anthropic') out.reasoning_effort = sent; else delete out.reasoning_effort;
@@ -226,6 +244,7 @@ export async function relayCall({ user: who, body, purpose = 'answer', signal, u
       if (spec.provider === 'deepseek') payload.messages = withReasoning(payload.messages);
       const got = await call(fetchImpl, up.url, up.headers ? up.headers(env[up.key]) : { Authorization: `Bearer ${env[up.key]}`, 'Content-Type': 'application/json' }, payload, 60e3, signal);
       if (got.ok) {
+        if (id !== model) release(); // a free model answered: nothing to hold
         if (counted && !atomic) await saveUsage(store, who.id, day, { answers: usage.answers + 1, gemini_failed_at: usage.gemini_failed_at }).catch((e) => console.error('crux_ai_usage:', e.message));
         const left = Math.max(0, plan.perDay - (counted && atomic ? taken : usage.answers + (counted ? 1 : 0)));
         const headers = { 'Content-Type': got.r.headers.get('content-type') || 'application/json', 'Cache-Control': 'no-store', 'X-Crux-Answers-Left': String(left), 'X-Crux-Model': id };
@@ -234,6 +253,7 @@ export async function relayCall({ user: who, body, purpose = 'answer', signal, u
         const bill = spec.paid ? async (u) => {
           const usd = costOf(id, spec.provider === 'anthropic' ? claudeUsage(u, ttl) : openaiUsage(u));
           await record(store, who.id, day, usd, background).catch((e) => console.error('crux_ai_spend:', e.message));
+          release();
         } : null;
         if (spec.provider === 'anthropic') {
           if (body.stream) return new Response(streamToOpenAI(got.r.body, { model: id, onUsage: bill }), { status: 200, headers: { ...headers, 'Content-Type': 'text/event-stream' } });
@@ -251,6 +271,7 @@ export async function relayCall({ user: who, body, purpose = 'answer', signal, u
     }
     if (!last.switch) break; // the student's doing (too long, refused): another model won't help
   }
+  release();
   return failed(fail(last.say, last.status, last.code, { action: last.action, ...(last.waitSeconds != null && { wait_seconds: last.waitSeconds }) }, last.waitSeconds != null ? { 'Retry-After': String(last.waitSeconds) } : {}));
 }
 

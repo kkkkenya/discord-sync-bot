@@ -158,6 +158,9 @@ process.env.STUDY_DATA_DIR = mkdtempSync(tmpdir() + '/crux-learner-');
 const { emptyDoc, normalize, VERSION, withDoc, data } = await import('../server/store.js');
 const { explainQuestion, ensureCheckpoints } = await import('../server/practice.js');
 const { makeGuideFor } = await import('../server/guide.js');
+const { library } = await import('../server/ingest.js');
+// q1's paper is a Hub file Crux has read: only such a question's checkpoints are shared
+library.files.f1 = { unit: 'EMM 302', name: 'CAT 1 2025.pdf', paper: true, text: 'A shaft of 40 mm carries 2 kN m. Find the shear stress.' };
 const { aboutStudent, learnerState, learnerUpdate } = await import('../server/learner-store.js');
 
 // a record where the student has a units slip three times and a note of their own

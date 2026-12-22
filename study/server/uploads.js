@@ -2,6 +2,7 @@
 // sent only to the AI provider you chose. A file arrives as { mime, data: base64 }.
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, writeFileSync } from 'node:fs';
+import { remote } from './ingest.js';
 import { DATA_DIR } from './store.js';
 
 const EXT = {
@@ -22,6 +23,7 @@ export function checkMedia(m, kind) {
 
 // Saves it and returns its path inside data/, e.g. 'uploads/photo-1a2b3c4d.jpg'.
 export function saveUpload(m, prefix) {
+  if (remote()) return null; // the website's disk is read-only: the file is read by the AI and not kept
   const dir = new URL('uploads/', DATA_DIR);
   mkdirSync(dir, { recursive: true });
   const name = `${prefix}-${randomUUID().slice(0, 8)}.${EXT[m.mime]}`;

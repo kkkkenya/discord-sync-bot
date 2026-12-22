@@ -5,12 +5,16 @@ import { readFileSync } from 'node:fs';
 import { CALENDAR, GUILD_ID } from '../../lib/config.js';
 import { db, enc } from '../../lib/db.js';
 import { catalogue } from './cohort.js';
+import { validUnit } from './defs.js';
 import { groupByUnit, searchParams, SEARCH_LIMIT } from './hub-files.js';
 
 const lib = (file) => JSON.parse(readFileSync(new URL(`../../lib/${file}`, import.meta.url), 'utf8'));
 export const ALL_UNITS = catalogue(lib('units.json'), lib('threads.json'));
 
 export const calendar = CALENDAR;
+
+// The catalogue's name for a unit, never the one a student typed (shared material).
+export const unitTitle = (code) => ALL_UNITS.find((u) => u.codes.includes(code))?.title || '';
 
 // The next CAT week (or exams) that hasn't finished yet, as of Nairobi `today` (YYYY-MM-DD).
 export function nextAssessment(today) {
@@ -24,6 +28,7 @@ const cache = new Map(); // unit code -> { at, files }
 export async function filesFor(code) {
   const owner = process.env.SUPABASE_URL && process.env.SUPABASE_SERVICE_KEY;
   if (!owner) return { files: [], note: 'Supabase keys missing in pc/.env' };
+  if (!validUnit(code)) return { files: [] };
   const hit = cache.get(code);
   if (hit && Date.now() - hit.at < 10 * 60 * 1000) return { files: hit.files };
   const codes = ALL_UNITS.find((u) => u.codes.includes(code))?.codes || [code];

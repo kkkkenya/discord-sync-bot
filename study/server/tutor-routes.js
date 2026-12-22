@@ -5,7 +5,8 @@ import { db, enc } from '../../lib/db.js';
 import { classify } from './ai-errors.js';
 import { ocrPdf, readNotesPhoto } from './ai.js';
 import { answersLeft, giveBackBackground, PLANS, relayCall, takeBackground } from './ai-relay.js';
-import { TUTOR_SOURCES } from './defs.js';
+import { CAPS, TUTOR_SOURCES } from './defs.js';
+import { bump } from './usage.js';
 import { withSavedDoc } from './doc-store.js';
 import { add, data, save } from './store.js';
 import { tutorStore } from './tutor-store.js';
@@ -167,6 +168,7 @@ export function makeTutorRoutes({
     const kind = body?.kind ?? 'teach';
     if (!KINDS.has(kind)) return fail('A session is Teach me or Practise.', 400);
     const sources = await sourcesOf(body?.sources);
+    if (!(await bump(user, 'session')).ok) return fail("That's a lot of new sessions for one day. Carry on in one you have.", 429);
     const now = new Date().toISOString();
     const planStepId = typeof body?.planStepId === 'string' && body.planStepId.trim() ? body.planStepId.trim().slice(0, 40) : null;
     const record = { createdAt: now, updatedAt: now, messages: [], ...(kind === 'practice' && { kind }), ...(sources.length && { sources }), ...(planStepId && { planStepId }) };
@@ -189,6 +191,7 @@ export function makeTutorRoutes({
   async function turn(user, body) {
     const { sessionId, turnId, input } = body || {};
     if (typeof sessionId !== 'string' || typeof turnId !== 'string' || !turnId || turnId.length > 80 || !input || typeof input !== 'object') return fail('That request was not complete.', 400);
+    if (JSON.stringify(input).length > CAPS.body) return fail('That message is too long. Cut it down and send it again.', 413);
     const leftBefore = await allowance.left(user);
     if (leftBefore !== null && !(leftBefore > 0)) return dailyLimit(user);
     if (!(await store.claim(user.id, sessionId, turnId))) {

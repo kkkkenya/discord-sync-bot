@@ -6,6 +6,8 @@ import { ROOMS } from './defs.js';
 import { remote } from './ingest.js';
 
 const iso = (ms) => new Date(ms).toISOString();
+// Nairobi is UTC+3 all year
+const nairobi = (now) => { const t = iso(now + 3 * 3600e3); return { day: t.slice(0, 10), hour: t.slice(11, 13) }; };
 const ms = (s) => (s ? Date.parse(s) : 0);
 
 // ---- memory (local runs, tests) ----
@@ -44,13 +46,22 @@ const memory = {
   },
   async liveRooms() { return mem.rooms.filter((r) => !r.ended_at).map((r) => ({ ...r })); },
   async purge(now) { const old = (r) => r.ended_at && now - ms(r.ended_at) > ROOMS.keepDays * 864e5; const gone = new Set(mem.rooms.filter(old).map((r) => r.id)); mem.rooms = mem.rooms.filter((r) => !gone.has(r.id)); mem.members = mem.members.filter((m) => !gone.has(m.room_id)); return gone.size; },
-  // wrong codes this hour and today; triesLeft reads, wrongCode counts one
+  // wrong codes this hour and today; triesLeft reads, wrongCode counts one (false: that was past the limit)
   async triesLeft(userId, now) {
-    const h = mem.tries.get(`${userId}|${iso(now).slice(0, 13)}`) || 0, d = mem.tries.get(`${userId}|${iso(now).slice(0, 10)}`) || 0;
-    return h < ROOMS.wrongPerHour && d < ROOMS.wrongPerDay;
+    const { day, hour } = nairobi(now);
+    return (mem.tries.get(`${userId}|${day}T${hour}`) || 0) < ROOMS.wrongPerHour && (mem.tries.get(`${userId}|${day}`) || 0) < ROOMS.wrongPerDay;
   },
   async wrongCode(userId, now) {
-    for (const k of [`${userId}|${iso(now).slice(0, 13)}`, `${userId}|${iso(now).slice(0, 10)}`]) mem.tries.set(k, (mem.tries.get(k) || 0) + 1);
+    const { day, hour } = nairobi(now);
+    const [h, d] = [`${userId}|${day}T${hour}`, `${userId}|${day}`].map((k) => { mem.tries.set(k, (mem.tries.get(k) || 0) + 1); return mem.tries.get(k); });
+    return h <= ROOMS.wrongPerHour && d <= ROOMS.wrongPerDay;
+  },
+  // one lookup of a code by someone outside that room; false once the hour's are gone
+  async takeLook(userId, now) {
+    const { day, hour } = nairobi(now);
+    const k = `${userId}|${day}T${hour}|look`;
+    mem.tries.set(k, (mem.tries.get(k) || 0) + 1);
+    return mem.tries.get(k) <= ROOMS.looksPerHour;
   },
 };
 
@@ -86,17 +97,22 @@ const supabase = {
   },
   liveRooms: () => db.select('crux_rooms', 'ended_at=is.null&limit=200'),
   purge: async (now) => (await db.remove('crux_rooms', `ended_at=lt.${enc(iso(now - ROOMS.keepDays * 864e5))}`)).length,
-  // wrong codes in crux_usage: the hour rides in the kind, the day in the day column
+  // wrong codes in crux_usage: the hour rides in the kind, the day in the day column (both Nairobi's)
   async triesLeft(userId, now) {
-    const day = iso(now).slice(0, 10), hourKind = `room-code-${iso(now).slice(11, 13)}`;
-    const rows = await db.select('crux_usage', `user_id=eq.${enc(userId)}&day=eq.${day}&kind=in.(room-code,${hourKind})&select=kind,count`);
+    const { day, hour } = nairobi(now);
+    const rows = await db.select('crux_usage', `user_id=eq.${enc(userId)}&day=eq.${day}&kind=in.(room-code,room-code-${hour})&select=kind,count`);
     const n = (k) => rows.find((r) => r.kind === k)?.count || 0;
-    return n(hourKind) < ROOMS.wrongPerHour && n('room-code') < ROOMS.wrongPerDay;
+    return n(`room-code-${hour}`) < ROOMS.wrongPerHour && n('room-code') < ROOMS.wrongPerDay;
   },
   async wrongCode(userId, now) {
-    const day = iso(now).slice(0, 10);
-    await db.rpc('crux_bump', { p_user: userId, p_day: day, p_kind: `room-code-${iso(now).slice(11, 13)}`, p_limit: ROOMS.wrongPerHour });
-    await db.rpc('crux_bump', { p_user: userId, p_day: day, p_kind: 'room-code', p_limit: ROOMS.wrongPerDay });
+    const { day, hour } = nairobi(now);
+    const h = await db.rpc('crux_bump', { p_user: userId, p_day: day, p_kind: `room-code-${hour}`, p_limit: ROOMS.wrongPerHour });
+    const d = await db.rpc('crux_bump', { p_user: userId, p_day: day, p_kind: 'room-code', p_limit: ROOMS.wrongPerDay });
+    return h !== null && d !== null;
+  },
+  async takeLook(userId, now) {
+    const { day, hour } = nairobi(now);
+    return (await db.rpc('crux_bump', { p_user: userId, p_day: day, p_kind: `room-look-${hour}`, p_limit: ROOMS.looksPerHour })) !== null;
   },
 };
 

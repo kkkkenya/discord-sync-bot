@@ -5,6 +5,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { db, enc } from '../../lib/db.js';
+import { validUnit } from './defs.js';
 import { ocrPdf } from './ai.js';
 import { MAX_LOCAL_TEXT, extract } from './extract.js';
 import { ownNotes } from './notes-store.js';
@@ -31,7 +32,7 @@ const entryOf = (r) => ({ unit: r.unit_code, name: r.name, paper: r.paper, pages
 
 // Before a request runs: the text of these units' files, from Supabase (no-op locally).
 export async function ensureLibrary(units) {
-  const stale = [...new Set(units.filter(Boolean))].filter((u) => !(Date.now() - (loadedAt.get(u) || 0) < TTL));
+  const stale = [...new Set(units.filter(validUnit))].filter((u) => !(Date.now() - (loadedAt.get(u) || 0) < TTL));
   if (!remote() || !stale.length) return;
   const rows = await db.select('crux_file_text', `unit_code=in.(${stale.map((u) => `"${enc(u)}"`).join(',')})&select=*`); // * : the sections column is newer than some databases
   for (const [id, e] of Object.entries(library.files)) if (stale.includes(e.unit)) delete library.files[id];
@@ -60,12 +61,13 @@ export const libraryMeta = () =>
   Object.fromEntries(Object.entries(library.files).map(([id, e]) => [id, { unit: e.unit, name: e.name, chars: e.chars, paper: e.paper, at: e.at }]));
 
 // Relevant material to ground an AI call: the student's own notes for the unit first, then the unit's hub files,
-// topic-matching ones first within each, capped.
-export function contextFor(unit, topic, maxChars = 12000) {
-  const own = ownNotes(unit).map((n) => ({ name: n.title, text: n.text, own: true }));
+// topic-matching ones first within each, capped. hubOnly: for anything the whole class will see (server/shared.js),
+// so no notes and no files from one student's computer.
+export function contextFor(unit, topic, maxChars = 12000, { hubOnly = false } = {}) {
+  const own = hubOnly ? [] : ownNotes(unit).map((n) => ({ name: n.title, text: n.text, own: true }));
   const entries = [...own, ...Object.entries(library.files)
     .map(([, e]) => e)
-    .filter((e) => e.unit === unit && e.text)];
+    .filter((e) => e.unit === unit && e.text && !(hubOnly && e.local))];
   if (!entries.length) return '';
   const needle = (topic || '').trim().toLowerCase();
   const score = (e) => {

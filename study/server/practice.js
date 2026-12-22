@@ -19,6 +19,7 @@ import { checkMedia, saveUpload } from './uploads.js';
 import { aboutStudent } from './learner-store.js';
 import { nairobiDay } from './plan.js';
 import { reviewsToday } from './review-store.js';
+import { fromFile } from './weakspots.js';
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
 const SCHEME_WORDS = /mark(?:ing)?[\s_-]*scheme|solutions?|memo|answers?/i;
@@ -190,9 +191,12 @@ export async function ensureCheckpoints({ id }, { solve = solveWithCheckpoints, 
   const found = question && shareable(row) ? await shared.get(a.unit, question) : null;
   const known = found?.checkpoints?.length && (!typedKey || (found.answer && sameAnswer(found.answer, a.keyAnswer))) ? found : null;
   if (!known && (!ready() || !question)) return { checkpoints: [], note: 'The checkpoints need the built-in AI. Take the question to the Prompt Builder for a full step-by-step solution.' };
+  // published only when the question is the file's own and nothing here was brought in from outside; the names a
+  // student typed then stay out of the prompt
+  const publish = !known && shareable(row) && !typedKey && !a.imported && !row.imported && fromFile(row);
   try {
-    const out = known || await solve({ unit: a.unit, topic: topic?.name || '', question, subtopics: subs.map((s) => s.name), expected: a.keyAnswer });
-    if (!known && shareable(row) && !typedKey) await shared.put(a.unit, question, out.checkpoints, { level: 'single', model: modelName() });
+    const out = known || await solve({ unit: a.unit, topic: publish ? '' : topic?.name || '', question, subtopics: publish ? [] : subs.map((s) => s.name), expected: a.keyAnswer });
+    if (publish) await shared.put(a.unit, question, out.checkpoints, { level: 'single', model: modelName() });
     const checkpoints = tidy(out.checkpoints, subs, row?.subtopicIds?.[0]);
     if (row?.key) row.key.checkpoints = checkpoints;
     patch('attempts', id, { checkpoints, ...(known && { fromClass: true, checkLevel: known.level }) });

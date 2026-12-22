@@ -2,7 +2,7 @@
 // files is done once per unit and shared: the topic list, and each past-paper question's worked checkpoints. Shared
 // rows only ever hold material derived from files and papers, never what a student wrote about themselves. Using a
 // shared list copies it into your own document, so your edits stay private.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { db, enc } from '../../lib/db.js';
 import { shouldReplace } from './gold.js';
 import { remote } from './ingest.js';
@@ -42,6 +42,8 @@ export async function offerList(unit, topics, userId, { force = false } = {}) {
   if (topics.length < MIN_TOPICS) return null;
   const have = await classList(unit);
   if (have && !force) return have;
+  // names reach other students' screens and prompts: cut to the size of a real one
+  topics = topics.slice(0, 40).map((t) => ({ name: String(t.name).slice(0, 80), subtopics: (t.subtopics || []).slice(0, 40).map((s) => String(s).slice(0, 120)) }));
   const at = new Date().toISOString();
   if (!remote()) memory.units.set(unit, { topics, at });
   else {
@@ -138,9 +140,18 @@ export async function classHints(unit, userId) {
 
 export async function shareHint(unit, { kind, text, topics = [] }, userId) {
   const row = { unit_code: unit, kind, text: String(text).trim().slice(0, 280), topics: topics.slice(0, 6), by_ids: [userId], created_at: new Date().toISOString() };
-  if (!remote()) memoryHints.push({ id: String(memoryHints.length + 1), ...row });
+  if (!remote()) memoryHints.push({ id: randomUUID(), ...row });
   else await db.insert('crux_class_hints', [row]);
   return classHints(unit, userId);
+}
+
+// The owner takes a hint down.
+export async function removeHint(id) {
+  if (!remote()) {
+    const i = memoryHints.findIndex((h) => h.id === String(id));
+    return i >= 0 && memoryHints.splice(i, 1).length > 0;
+  }
+  return (await db.remove('crux_class_hints', `id=eq.${enc(id)}`)).length > 0;
 }
 
 // "I heard it too": adds you to the count once. Returns the hint (so the app can copy it into your own hints).

@@ -13,6 +13,10 @@ export const STAGES = [
 export const STAGE_IDS = STAGES.map((s) => s.id);
 export const stageName = (id) => STAGES.find((s) => s.id === id)?.name || id;
 
+// A unit code as the catalogue writes it ('EMM 302'). Codes go into Storage paths and database filters, so nothing
+// else gets through.
+export const validUnit = (code) => typeof code === 'string' && /^[A-Z]{2,4} \d{3,4}[A-Z]?$/.test(code);
+
 // Personal self-audit of a sub-topic (Phase 4).
 export const AUDIT = ['solid', 'shaky', 'stuck', 'untested'];
 export const SUBTOPIC_KINDS = ['concept', 'derivation', 'method', 'assumption'];
@@ -43,7 +47,16 @@ export const LIMITS = {
   download: { trial: 2, basic: 2, premium: Infinity, vvip: Infinity, owner: Infinity },
   // "Ask for the scheme" (server/schemes.js): each ask is a DM to the owner
   ask: { trial: 5, basic: 5, premium: 5, vvip: 5, owner: Infinity },
+  // intake model calls, plans made or not: the owner pays (INTAKE.callsPerDay)
+  intake: { trial: 9, basic: 9, premium: 9, vvip: 9, owner: 9 },
+  // hints shown to the whole class
+  hint: { trial: 10, basic: 10, premium: 10, vvip: 10, owner: Infinity },
+  // new tutor sessions, each a stored row of up to 2 MB
+  session: { trial: 40, basic: 40, premium: 40, vvip: 40, owner: Infinity },
 };
+// Sizes. `body`: one ordinary request (imports, uploads, photos and recordings have their own limits). `doc`: a student's
+// whole saved document; `teach` and `notes`: text that goes straight to a model. `mapBatch`: questions one "map" maps.
+export const CAPS = { body: 200_000, doc: 8 * 1024 * 1024, teach: 20_000, notes: 60_000, mapBatch: 100 };
 // What one tutor session can carry as its own material (fixplan-j section 12): files the student adds and Hub files.
 export const TUTOR_SOURCES = { max: 16, chars: 120000 };
 // DeepSeek (Premium's deeper text tasks). Priced at the peak rate so the estimate errs high: deepseek-flash,
@@ -73,7 +86,7 @@ export const LEARNER = { days: 60, minMistakes: 3, minBottleneck: 3, minBreaks: 
 // codeLetters has no vowels (no words) and no I or O (misread). Times in the names' units.
 export const ROOMS = {
   codeLetters: 'BCDFGHJKLMNPQRSTVWXZ', codeLength: 4, maxPeople: 50, pollSeconds: 20, hereSeconds: 90, dropMinutes: 10,
-  hostAwayMinutes: 5, emptyEndMinutes: 30, maxHours: 12, codeRestHours: 24, wrongPerHour: 10, wrongPerDay: 30,
+  hostAwayMinutes: 5, emptyEndMinutes: 30, maxHours: 12, codeRestHours: 24, wrongPerHour: 10, wrongPerDay: 30, looksPerHour: 30,
   nameChars: 40, keepDays: 7, seenEverySeconds: 60,
 };
 // Public rooms: always on, no host, fixed to the clock (web/src/focus-store.js roomPhase). Counts only, never names.

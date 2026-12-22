@@ -53,6 +53,27 @@ async function load(store, code, now) {
 }
 const memberOf = (members, userId) => members.find((m) => m.user_id === userId) || null;
 
+// Looking a code up when you are not already in that room. Wrong codes count (10 an hour, 30 a day) whichever route
+// asked, and once used up no code says anything; looks are counted first, so a burst sent together is held to them too.
+async function outsider(store, user, code, now) {
+  const tooMany = () => fail('Too many tries. Try again later.', 429);
+  if (!(await store.takeLook(user.id, now)) || !(await store.triesLeft(user.id, now))) throw tooMany();
+  const wrong = async (e) => { if (!(await store.wrongCode(user.id, now))) throw tooMany(); throw e; };
+  let found;
+  try { found = await load(store, code, now); } catch (e) { if (e.status === 410 || e.status === 400) await wrong(e); throw e; }
+  return { ...found, wrong };
+}
+
+// the room you name in state, act or checkin: yours is loaded freely, anyone else's is a look
+async function lookUp(store, user, code, now) {
+  const mine = await store.roomOf(user.id);
+  if (mine && mine.code === normalizeCode(code)) return load(store, code, now);
+  const found = await outsider(store, user, code, now);
+  // not in it (a removed member is told so): that the code is live counts like a wrong one
+  if (!memberOf(found.members, user.id)) await found.wrong(fail('You are not in this room.', 403));
+  return found;
+}
+
 // leave whatever room you are in (one room at a time); a host leaving hands the room on, or ends it when nobody is here
 async function leaveCurrent(store, user, now, except = null) {
   const room = await store.roomOf(user.id);
@@ -106,11 +127,7 @@ export async function roomsRoute(method, path, query, body, user, now = Date.now
   }
 
   if (route === 'POST /api/rooms/join') {
-    // wrong codes count (10 an hour, 30 a day); once used up, no code is looked up at all (fixplan-f 2.1)
-    if (!(await store.triesLeft(user.id, now))) throw fail('Too many tries. Try again later.', 429);
-    let found;
-    try { found = await load(store, body.code, now); } catch (e) { if (e.status === 410 || e.status === 400) await store.wrongCode(user.id, now); throw e; }
-    const { room, members } = found;
+    const { room, members } = await outsider(store, user, body.code, now);
     const me = memberOf(members, user.id);
     if (me?.removed) throw fail('The host removed you from this room.', 403);
     if (!me) {
@@ -124,7 +141,7 @@ export async function roomsRoute(method, path, query, body, user, now = Date.now
   }
 
   if (route === 'GET /api/rooms/state') {
-    let { room, members } = await load(store, query?.get?.('code'), now);
+    let { room, members } = await lookUp(store, user, query?.get?.('code'), now);
     const me = memberOf(members, user.id);
     if (!me) throw fail('You are not in this room.', 403);
     if (me.removed) throw fail('The host removed you from this room.', 403);
@@ -138,7 +155,7 @@ export async function roomsRoute(method, path, query, body, user, now = Date.now
   }
 
   if (route === 'POST /api/rooms/act') {
-    const { room, members } = await load(store, body.code, now);
+    const { room, members } = await lookUp(store, user, body.code, now);
     const me = memberOf(members, user.id);
     const action = String(body.action || '');
     canAct(room, me, action);
@@ -181,7 +198,7 @@ export async function roomsRoute(method, path, query, body, user, now = Date.now
   // A member's check-in at a break (F4): done, partly or stuck, for the room's current round. Any time is fine; it
   // counts for the round the clock is in.
   if (route === 'POST /api/rooms/checkin') {
-    const { room, members } = await load(store, body.code, now);
+    const { room, members } = await lookUp(store, user, body.code, now);
     const me = memberOf(members, user.id);
     if (!me || me.removed) throw fail('You are not in this room.', 403);
     if (!CHECKINS.includes(body.how)) throw fail('Pick done, partly or stuck.');

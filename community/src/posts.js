@@ -15,10 +15,13 @@ const pick = (list) => list[Math.floor(Math.random() * list.length)];
 // stray or unbalanced **, titles with spaces next to the stars, thread names), so posts are plain text throughout.
 export const plain = (text) => String(text ?? '').replace(/\*\*/g, '').replace(/^#{1,3}\s+/gm, '');
 
+// Once a post's first message is up, nothing may fail the job: a failed job is run again, and would post it again.
+const after = async (what, fn) => { try { return await fn(); } catch (e) { console.error(`${what} failed (the post is up): ${e.message}`); return null; } };
+
 async function post(content, threadName, question, allowed = NONE) {
   const msg = await discord('POST', `/channels/${CHANNEL}/messages`, { content: plain(content).slice(0, 2000), allowed_mentions: allowed });
-  const thread = await discord('POST', `/channels/${CHANNEL}/messages/${msg.id}/threads`, { name: plain(threadName).slice(0, 95), auto_archive_duration: 1440 });
-  await discord('POST', `/channels/${thread.id}/messages`, { content: `💬 ${plain(question)}`, allowed_mentions: NONE });
+  const thread = await after('the thread', () => discord('POST', `/channels/${CHANNEL}/messages/${msg.id}/threads`, { name: plain(threadName).slice(0, 95), auto_archive_duration: 1440 }));
+  if (thread) await after('the question', () => discord('POST', `/channels/${thread.id}/messages`, { content: `💬 ${plain(question)}`, allowed_mentions: NONE }));
   return { msg, thread };
 }
 
@@ -49,9 +52,9 @@ export async function trivia() {
       ...choices.map((c, n) => `${LETTERS[n]} ${c.slice(0, 150)}`), '', '_React with your answer (one letter only). Answer and working at 4 pm._'].join('\n'),
     `Trivia: ${unit.title}`, q.discussion,
   );
-  for (const e of LETTERS) await discord('PUT', `/channels/${CHANNEL}/messages/${msg.id}/reactions/${encodeURIComponent(e)}/@me`);
-  await store('trivia', { messageId: msg.id, threadId: thread.id, answer: order.indexOf(q.answer), choices, explanation: q.explanation, unit: unit.codes[0], day: nairobiDay(), postedAt: Date.now() });
-  await remember('units', unit.codes[0]);
+  for (const e of LETTERS) await after('a reaction', () => discord('PUT', `/channels/${CHANNEL}/messages/${msg.id}/reactions/${encodeURIComponent(e)}/@me`));
+  await after('saving the trivia', () => store('trivia', { messageId: msg.id, threadId: thread?.id, answer: order.indexOf(q.answer), choices, explanation: q.explanation, unit: unit.codes[0], day: nairobiDay(), postedAt: Date.now() }));
+  await after('remembering the unit', () => remember('units', unit.codes[0]));
 }
 
 export async function reveal() {
@@ -65,13 +68,13 @@ export async function reveal() {
     for (const u of users) if (u.id !== me && !u.bot) voters.set(u.id, [...(voters.get(u.id) || []), n]);
   }
   const right = [...voters].filter(([, v]) => v.length === 1 && v[0] === t.answer).map(([id]) => id); // one letter only
-  await discord('POST', `/channels/${t.threadId}/messages`, {
+  await discord('POST', `/channels/${t.threadId || CHANNEL}/messages`, {
     content: plain([`✅ Answer: ${LETTERS[t.answer]} ${t.choices[t.answer]}`, t.explanation, '',
       voters.size ? `${right.length} of ${voters.size} got it.${right.length ? ` 🎉 ${right.slice(0, 15).map((id) => `<@${id}>`).join(' ')}` : ''}` : 'Nobody answered this one. Tomorrow!',
       ...(t.unit ? ['', revealLine(t.unit)] : [])].join('\n')).slice(0, 2000),
     allowed_mentions: { users: right.slice(0, 15) },
   });
-  await store('trivia', { ...t, revealed: true });
+  await after('marking it revealed', () => store('trivia', { ...t, revealed: true }));
 }
 
 export async function video() {
@@ -84,7 +87,7 @@ export async function video() {
     { type: 'OBJECT', properties: { hook: { type: 'STRING' }, discussion: { type: 'STRING' } }, required: ['hook', 'discussion'] },
   );
   await post(`🎬 ${v.channel}: ${v.title}\n${p.hook}\nhttps://youtu.be/${v.id}`, `Video: ${v.title}`, p.discussion);
-  await remember('videos', v.id);
+  await after('remembering the video', () => remember('videos', v.id));
 }
 
 // Gemini picks the most relevant item for undergraduates from a list, and writes about it.
@@ -104,7 +107,7 @@ export async function paper() {
   const a = papers[p.index] || papers[0];
   await post(`📄 <@&${dept.role}> Research paper of the day for ${dept.name}\n📌 ${a.title.replace(/\s+/g, ' ')}\n${p.summary}\n${a.link}`,
     `Paper: ${a.title}`, p.discussion, { roles: [dept.role] });
-  await remember('links', a.link);
+  await after('remembering the link', () => remember('links', a.link));
 }
 
 export async function news() {
@@ -116,7 +119,7 @@ export async function news() {
   for (const x of [items[p.index], ...items].filter(Boolean)) if (await opens(x.link)) { a = x; break; }
   if (!a) return;
   await post(`📰 ${a.title} (${a.source})\n${p.summary}\n${a.link}`, `News: ${a.title}`, p.discussion);
-  await remember('links', a.link);
+  await after('remembering the link', () => remember('links', a.link));
 }
 
 // Mondays and Thursdays: one thing Crux does, with the link (src/crux.js). Other days there's nothing to send.

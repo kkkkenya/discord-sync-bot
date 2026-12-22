@@ -7,6 +7,7 @@ export async function discord(method, path, body) {
       method,
       headers: { Authorization: `Bot ${process.env.COMMUNITY_DISCORD_TOKEN}`, 'Content-Type': 'application/json' },
       body: body ? JSON.stringify(body) : undefined,
+      signal: AbortSignal.timeout(30000),
     });
     if (r.status === 429) { const wait = ((await r.json()).retry_after || 1) * 1000 + 250; await new Promise((ok) => setTimeout(ok, wait)); continue; }
     const text = await r.text();
@@ -18,6 +19,7 @@ export async function discord(method, path, body) {
 
 // One row per key in the community_state table (supabase/schema.sql).
 const sb = (path, init = {}) => fetch(`${process.env.SUPABASE_URL}/rest/v1/${path}`, {
+  signal: AbortSignal.timeout(30000),
   ...init,
   headers: { apikey: process.env.SUPABASE_SERVICE_KEY, Authorization: `Bearer ${process.env.SUPABASE_SERVICE_KEY}`, 'Content-Type': 'application/json', ...init.headers },
 });

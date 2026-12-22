@@ -1,12 +1,13 @@
 // Conversation. The bot answers when it's @mentioned or replied to (anywhere), takes part in the discussion
 // threads it opened, and now and then joins a lively #general-chat conversation by itself. When it joins on its
 // own, Gemini may decide it has nothing worth adding and stay quiet.
-import { CHANNEL, JUMP_IN, MAX_REPLIES_PER_DAY } from './config.js';
+import { CHANNEL, JUMP_IN, MAX_REPLIES_PER_DAY, MAX_REPLIES_PER_USER } from './config.js';
 import { ask, PERSONA } from './gemini.js';
 import { save, state, today } from './state.js';
 
 const humanTimes = [];      // recent human messages in #general-chat
 const lastAnswered = new Map(); // user -> time, so one person can't flood it
+const perUser = new Map();      // "day user" -> replies to them
 const MAX_IMAGE = 4 * 1024 * 1024;
 
 const CHIME_IN = `${PERSONA}
@@ -42,7 +43,7 @@ async function conversation(channel, botId, latest, withImages) {
     const images = [];
     for (const a of latest.attachments.values()) {
       if (!/^image\//.test(a.contentType || '') || a.size > MAX_IMAGE || images.length >= 2) continue;
-      const buf = Buffer.from(await (await fetch(a.url)).arrayBuffer());
+      const buf = Buffer.from(await (await fetch(a.url, { signal: AbortSignal.timeout(30000) })).arrayBuffer());
       images.push({ mime: a.contentType, data: buf.toString('base64') });
     }
     if (images.length) turns[turns.length - 1].images = images;
@@ -78,7 +79,16 @@ export async function onMessage(msg, client) {
     return;
   }
   if (mode === 'direct' && Date.now() - (lastAnswered.get(msg.author.id) || 0) < 5000) return;
+  const asker = `${s.day} ${msg.author.id}`;
+  if (mode !== 'jump') {
+    if ((perUser.get(asker) || 0) >= MAX_REPLIES_PER_USER) return;
+    perUser.set(asker, (perUser.get(asker) || 0) + 1);
+  }
   if (mode === 'jump') s.jumpIns++; // counted even if it decides to skip, so it can't keep trying
+  // counted before the first await, so a burst can't all get through; given back if nothing is said
+  if (mode === 'direct') lastAnswered.set(msg.author.id, Date.now());
+  s.replies++;
+  let said = false;
 
   try {
     if (mode === 'direct') await ch.sendTyping().catch(() => {});
@@ -87,13 +97,13 @@ export async function onMessage(msg, client) {
     const reply = (await ask(turns, mode === 'direct' ? PERSONA : mode === 'thread' ? THREAD : CHIME_IN)).trim();
     if (!reply || /^SKIP\b/i.test(reply)) return;
     await send(ch, reply.replace(/@(everyone|here)/g, '@​$1'), mode === 'direct' ? msg : null);
-    s.replies++;
+    said = true;
     if (inGeneral) state.lastSpoke = Date.now();
-    lastAnswered.set(msg.author.id, Date.now());
   } catch (e) {
     console.error(`reply failed (${mode}):`, e.message);
     if (mode === 'direct') await msg.reply({ content: "Sorry, my brain glitched there. Try again in a minute?", allowedMentions: { repliedUser: false } }).catch(() => {});
   } finally {
+    if (!said) s.replies--;
     save();
   }
 }

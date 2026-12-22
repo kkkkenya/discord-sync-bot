@@ -16,16 +16,21 @@ for (const key of ['COMMUNITY_DISCORD_TOKEN', 'GEMINI_API_KEY']) {
 
 // one copy at a time
 const LOCK = fileURLToPath(new URL('../data/bot.lock', import.meta.url));
-if (!await claim(LOCK)) { console.error(`Already running (process ${holderPid(LOCK)}).`); process.exit(1); }
+if (!await claim(LOCK)) { console.error(`Already running (process ${holderPid(LOCK)}).`); process.exit(2); } // 2: start-bot.bat stops looping
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], // MessageContent: on in the Developer Portal
 });
 
 client.once(Events.ClientReady, async () => {
-  const channel = await client.channels.fetch(CHANNEL);
-  console.log(`Signed in as ${client.user.tag}: chatting in #${channel.name}, its threads, and wherever it's mentioned.`);
-  const runPosts = (args) => execFile(process.execPath, ['scheduler.js', ...args], { cwd: new URL('..', import.meta.url) }, (e, out, err) => console.log(`posts: ${out}${err}`.trim()));
+  const channel = await client.channels.fetch(CHANNEL).catch((e) => console.error(`can't open #general-chat: ${e.message}`));
+  console.log(`Signed in as ${client.user.tag}: chatting in #${channel?.name ?? CHANNEL}, its threads, and wherever it's mentioned.`);
+  let posting = false; // never two scheduler runs at once
+  const runPosts = (args) => {
+    if (posting) return;
+    posting = true;
+    execFile(process.execPath, ['scheduler.js', ...args], { cwd: new URL('..', import.meta.url), timeout: 14 * 60e3 }, (e, out, err) => { posting = false; console.log(`posts: ${out}${err}`.trim()); });
+  };
   if (process.argv.includes('--post-now')) runPosts(['--now']);
   // GitHub Actions sends the posts too, but often hours late; whichever runs first sends, the other skips.
   setInterval(() => runPosts([]), 15 * 60e3);

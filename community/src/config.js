@@ -36,6 +36,7 @@ export const JUMP_IN = {
   maxPerDay: 6,
 };
 export const MAX_REPLIES_PER_DAY = 300; // keeps Gemini use (and cost) bounded
+export const MAX_REPLIES_PER_USER = 40; // and one person to a part of it
 
 // YouTube channels whose new videos get posted (the ID is in the channel's page source as "channelId").
 export const YOUTUBE = [

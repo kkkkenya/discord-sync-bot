@@ -5,7 +5,7 @@ const UA = { 'User-Agent': 'Mozilla/5.0 EngineeringStudyHubBot/1.0' };
 const decode = (s) => String(s || '').replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1').replace(/<[^>]+>/g, ' ')
   .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/\s+/g, ' ').trim();
 const tag = (xml, name) => decode(xml.match(new RegExp(`<${name}[^>]*>([\\s\\S]*?)</${name}>`))?.[1]);
-const get = (url) => fetch(url, { headers: UA }).then((r) => r.text()).catch(() => '');
+const get = (url) => fetch(url, { headers: UA, signal: AbortSignal.timeout(30000) }).then((r) => r.text()).catch(() => '');
 
 export async function latestVideos() {
   const out = [];

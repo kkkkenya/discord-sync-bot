@@ -29,6 +29,7 @@ async function call(body) {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'x-goog-api-key': process.env.GEMINI_API_KEY },
       body: JSON.stringify({ ...body, generationConfig: config }),
+      signal: AbortSignal.timeout(120000),
     });
     data = await r.json().catch(() => ({}));
     if (!BUSY.includes(r.status)) break;

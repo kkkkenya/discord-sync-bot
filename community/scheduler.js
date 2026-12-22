@@ -10,28 +10,13 @@ const { SCHEDULE } = await import('./src/config.js');
 const { JOBS } = await import('./src/posts.js');
 const { claim, load, nairobiDay, nairobiMinutes, release, store } = await import('./src/rest.js');
 const { dueJobs } = await import('./src/due.js');
+const { runDue } = await import('./src/run.js');
 
 const missingKeys = ['COMMUNITY_DISCORD_TOKEN', 'GEMINI_API_KEY', 'SUPABASE_URL', 'SUPABASE_SERVICE_KEY'].filter((k) => !process.env[k]);
 if (missingKeys.length) { console.error(`Not set up (missing ${missingKeys.join(', ')}): nothing posted. Run community/setup.bat.`); process.exit(1); } // red run, not a silent green one
 const day = nairobiDay();
 const done = await load('done', {});
 const due = dueJobs(SCHEDULE, done, day, nairobiMinutes(), { now: process.argv.includes('--now') });
-const sent = [], waiting = [];
-let failed = false;
-for (const job of due) {
-  const key = `claim:${job}:${day}`;
-  if (!await claim(key)) continue; // another run has it
-  try {
-    if (await JOBS[job]() === false) { await release(key); waiting.push(job); continue; } // not ready: the next run tries again
-    const latest = await load('done', {}); // re-read: another run may have finished a different job meanwhile
-    latest[job] = day;
-    await store('done', latest);
-    sent.push(job);
-  } catch (e) {
-    await release(key).catch(() => {});
-    failed = true;
-    console.error(`${job} failed: ${e.message}`); // left undone: the next run tries again
-  }
-}
+const { sent, waiting, failed } = await runDue(due, day, { jobs: JOBS, claim, release, load, store });
 console.log(`${day} due: ${due.join(', ') || 'none'} | done: ${sent.join(', ') || 'none'} | waiting: ${waiting.join(', ') || 'none'}`);
 process.exit(failed ? 1 : 0);

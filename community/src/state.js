@@ -1,7 +1,7 @@
 // Daily reply counters for the PC bot (community/data/state.json). What's been posted lives in Supabase.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
 
-const DIR = new URL('../data/', import.meta.url);
+const DIR = new URL(process.env.COMMUNITY_DATA_DIR || '../data/', import.meta.url); // the variable is for tests
 const FILE = new URL('state.json', DIR);
 mkdirSync(DIR, { recursive: true });
 

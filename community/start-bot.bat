@@ -7,6 +7,7 @@ if not exist node_modules (call npm install --no-fund --no-audit --loglevel=erro
 node setup-keys.js --check >nul || (echo Keys are missing, so key setup opens first. & node setup-keys.js)
 :loop
 node src/index.js
+if %errorlevel%==2 (pause & exit /b)
 echo Bot stopped. Restarting in 10 seconds (close this window to stop it)...
 timeout /t 10 /nobreak >nul
 goto loop

@@ -97,7 +97,13 @@ function rowsFor(place, msgs) {
 async function store(rows) {
   if (!rows.length) return 0;
   // skip messages already in the index (files this bot uploaded are stored with their real sha256)
-  const known = new Set((await db.select('files', `channel_id=eq.${rows[0].channel_id}&select=message_id&limit=10000`)).map((r) => r.message_id));
+  // asked about these messages only: Supabase returns at most 1000 rows, fewer than a busy channel has
+  const ids = [...new Set(rows.map((r) => r.message_id))];
+  const known = new Set();
+  for (let n = 0; n < ids.length; n += 100) {
+    const found = await db.select('files', `channel_id=eq.${rows[0].channel_id}&message_id=in.(${ids.slice(n, n + 100).join(',')})&select=message_id&limit=1000`);
+    for (const r of found) known.add(r.message_id);
+  }
   const fresh = rows.filter((r) => !known.has(r.message_id));
   let added = 0;
   for (let n = 0; n < fresh.length; n += 500) added += (await db.insert('files', fresh.slice(n, n + 500), { ignoreDuplicates: true })).length;

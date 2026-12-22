@@ -9,7 +9,7 @@ config({ path: new URL('./.env', import.meta.url), quiet: true });
 const { api } = await import('../lib/discord.js');
 const { db } = await import('../lib/db.js');
 const { CHANNELS, GUILD_ID } = await import('../lib/config.js');
-const { fingerprint } = await import('./src/uploader/existing.js');
+const { copyCandidates, withoutNote } = await import('./src/duplicates.js');
 
 const when = (id) => Number((BigInt(id) >> 22n) + 1420070400000n);
 const me = await api('GET', '/users/@me');
@@ -27,21 +27,11 @@ const uploads = rows.filter((r) => !r.hash.startsWith('discord:'));
 if (!uploads.length) { console.log('The bot has not uploaded anything yet.'); process.exit(0); }
 const since = Math.min(...uploads.map((r) => Date.parse(r.created_at))) - 3600 * 1000; // an hour before its first upload
 
-// 1. same file (exact size and type) more than once: keep the oldest message, the later ones are copies
-const byFile = new Map();
-for (const r of rows) {
-  if (!r.size) continue;
-  const key = fingerprint(r.size, r.name);
-  if (!byFile.has(key)) byFile.set(key, []);
-  byFile.get(key).push(r);
-}
-const candidates = new Map(); // message id -> { row, keep }
-for (const list of byFile.values()) {
-  const msgs = [...new Map(list.map((r) => [r.message_id, r])).values()].sort((a, b) => (BigInt(a.message_id) < BigInt(b.message_id) ? -1 : 1));
-  for (const r of msgs.slice(1)) if (when(r.message_id) >= since) candidates.set(r.message_id, { row: r, keep: msgs[0] });
-}
+// 1. same file (exact size, type and name) more than once: keep the oldest message, the later ones are copies
+const candidates = copyCandidates(rows, when, since);
 const copies = [];
-for (const [id, c] of candidates) {
+for (const c of candidates) {
+  const id = c.row.message_id;
   const m = await api('GET', `/channels/${c.row.channel_id}/messages/${id}`).catch(() => null);
   if (m && m.author.id === me.id && m.attachments?.length) copies.push({ ...c, m }); // the bot's own upload, not a forward
 }
@@ -76,9 +66,8 @@ for (let before = ''; recent.length < 500;) {
   if (page.length < 100) break;
   before = page[page.length - 1].id;
 }
-const referenced = new Set(recent.flatMap((n) => JSON.stringify(n.components || []).match(/sort:start:(\d+)/g) || []).map((s) => s.split(':')[2]));
 const isCopy = new Set(copies.map((c) => c.m.id)); // copies you kept get no buttons: they'd only clutter #to-sort
-const orphans = recent.filter((m) => m.author.id === me.id && m.attachments?.length && !m.content?.includes('· part') && !referenced.has(m.id) && !isCopy.has(m.id) && when(m.id) >= since);
+const orphans = withoutNote(recent, me.id).filter((m) => !isCopy.has(m.id) && when(m.id) >= since);
 for (const f of orphans.reverse()) {
   await api('POST', `/channels/${CHANNELS.toSort}/messages`, {
     content: `⚠️ **Couldn't place this file**: its note was lost when the upload timed out\n📁 File: \`${f.attachments[0].filename}\``,

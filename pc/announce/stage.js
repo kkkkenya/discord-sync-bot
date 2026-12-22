@@ -8,11 +8,13 @@ import fs from 'node:fs';
 import { api } from '../../lib/discord.js';
 import { GUILD_ID, ROLES } from '../../lib/config.js';
 import { db } from '../../lib/db.js';
+import { fileURLToPath } from 'node:url';
+import { DATA } from '../src/data-dir.js';
+import { oneAtATime } from './lock.js';
 
 export const STAGES = 3;
 const GAP_MS = 3000; // one DM every 3 s, well inside Discord's limits
 const DIR = new URL('./', import.meta.url);
-const DATA = new URL('../data/', import.meta.url);
 const PLAN_ROLE_IDS = [ROLES.trial, ROLES.paid, ROLES.premium, ROLES.vvip];
 
 export const validName = (name) => typeof name === 'string' && /^[\w-]{1,60}$/.test(name);
@@ -37,7 +39,13 @@ export function readState(name) {
   const f = stateFile(name);
   return fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : { sent: {}, closed: {}, stages: [] };
 }
-const saveState = (name, state) => { fs.mkdirSync(DATA, { recursive: true }); fs.writeFileSync(stateFile(name), JSON.stringify(state, null, 1)); };
+// write-then-rename: a crash mid-write must not lose who already has the message
+const saveState = (name, state) => {
+  fs.mkdirSync(DATA, { recursive: true });
+  const tmp = new URL(`announce-${name}.json.tmp`, DATA);
+  fs.writeFileSync(tmp, JSON.stringify(state, null, 1));
+  fs.renameSync(tmp, stateFile(name));
+};
 
 export const displayName = (m) => m.nick || m.user.global_name || m.user.username;
 
@@ -77,7 +85,7 @@ export async function allMembers({ fresh = false } = {}) {
   cache = { at: Date.now(), members };
   return members;
 }
-export const optedOutIds = async () => new Set((await db.select('prefs', 'nudges=eq.false&select=user_id').catch(() => [])).map((p) => p.user_id));
+export const optedOutIds = async () => new Set((await db.select('prefs', 'nudges=eq.false&select=user_id')).map((p) => p.user_id));
 
 /** How many members an audience reaches, before anything is sent. */
 export async function audienceSize(audience) {
@@ -110,8 +118,13 @@ export async function plan(name, { audience = null, batches = null } = {}) {
   };
 }
 
-/** Sends today's batch. The audience and batch count are fixed by the first send. */
-export async function sendStage(name, { audience = null, batches = null, onProgress = () => {}, gapMs = GAP_MS } = {}) {
+/** Sends today's batch. The audience and batch count are fixed by the first send. One sender at a time. */
+export async function sendStage(name, options = {}) {
+  if (!validName(name)) throw bad('That isn\'t a message name.');
+  return oneAtATime(fileURLToPath(stateFile(name)), () => sendBatch(name, options));
+}
+
+async function sendBatch(name, { audience = null, batches = null, onProgress = () => {}, gapMs = GAP_MS }) {
   const p = await plan(name, { audience, batches });
   const { text, state, today } = p;
   if (!state.audience) state.audience = p.audience ?? { everyone: true };

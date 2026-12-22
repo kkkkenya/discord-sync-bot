@@ -16,6 +16,7 @@ import { countdownLine, runDailyProblem } from './jobs/daily-problem.js';
 import { runDigest, runExamPush, runLeaderboard, runNudges, runStreakUpkeep } from './jobs/community.js';
 import { seedActivity, wireMembers } from './members.js';
 import { ensureSetup } from './setup.js';
+import { exitOnFail } from './startup.js';
 import { recordLive, scanExisting } from './uploader/existing.js';
 import { startUploader } from './uploader/index.js';
 import { PostIndex } from './uploader/posts.js';
@@ -43,7 +44,7 @@ if (!DRY) {
   if (!await claim(LOCK)) { console.error(`The bot is already running (process ${holderPid(LOCK)}). Close its window first, or wait for it.`); process.exit(1); }
 }
 
-client.once(Events.ClientReady, async () => {
+client.once(Events.ClientReady, exitOnFail(async () => {
   console.log(`Signed in as ${client.user.tag}${DRY ? ' (dry run: nothing will be posted)' : ''}`);
   const guild = await client.guilds.fetch(GUILD_ID);
   const index = await new PostIndex(guild).load();
@@ -98,7 +99,7 @@ client.once(Events.ClientReady, async () => {
   }
   const countdown = countdownLine();
   log(`✅ Bot online. Watching for uploads; digest Sundays 18:00${FEATURES.dailyProblems ? ', daily problem 08:00' : ''}.${countdown ? `\n${countdown}` : ''}`);
-});
+}));
 
 client.on(Events.Error, (e) => console.error('Discord error:', e.message));
 process.on('unhandledRejection', (e) => console.error('Unhandled:', e));

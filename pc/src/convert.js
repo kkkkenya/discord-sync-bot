@@ -3,11 +3,11 @@
 //   PowerPoint and Word (.pptx .ppt .docx .doc) → PDF through Microsoft Office on this PC (PowerShell COM)
 //   PDFs → merged as they are
 // Used by the Drop folder (dropconvert.js) and by "Make PDF" on the desktop (make-pdf.js).
-import { execFile } from 'node:child_process';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, extname, join } from 'node:path';
 import { PDFDocument } from 'pdf-lib';
+import { runPowerShell } from './powershell.js';
 
 export const IMAGE = /\.(jpe?g|png)$/i;
 export const OFFICE = /\.(pptx?|docx?)$/i;
@@ -36,14 +36,16 @@ export function matchAttachments(files, atts) {
 }
 
 // Office → PDF, by asking PowerPoint or Word to save a copy (they stay hidden). Resolves the PDF's path.
-export function officeToPdf(input, outDir, run = execFile) {
+// Macros are off (AutomationSecurity 3): these are other people's files. PowerPoint only ever runs once, so it may be
+// the window the owner has open: its setting is put back and it's closed only when nothing else is open in it.
+// The made-up password makes a protected Word file fail at once instead of waiting for someone to type one.
+const POWERPOINT = '$a = New-Object -ComObject PowerPoint.Application; $old = $a.AutomationSecurity; try { $a.AutomationSecurity = 3; $p = $a.Presentations.Open($env:HUB_IN, $true, $false, $false); $p.SaveAs($env:HUB_OUT, 32); $p.Close() } finally { $a.AutomationSecurity = $old; if ($a.Presentations.Count -eq 0) { $a.Quit() } }';
+const WORD = "$w = New-Object -ComObject Word.Application; $w.Visible = $false; try { $w.AutomationSecurity = 3; $d = $w.Documents.Open($env:HUB_IN, $false, $true, $false, 'no-password'); $d.SaveAs2($env:HUB_OUT, 17); $d.Close(0) } finally { $w.Quit() }";
+
+export function officeToPdf(input, outDir, run) {
   const out = join(outDir, `${basename(input, extname(input))}.pdf`);
-  const q = (p) => `'${p.replace(/'/g, "''")}'`;
-  const script = /\.pptx?$/i.test(input)
-    ? `$a = New-Object -ComObject PowerPoint.Application; try { $p = $a.Presentations.Open(${q(input)}, $true, $false, $false); $p.SaveAs(${q(out)}, 32); $p.Close() } finally { $a.Quit() }`
-    : `$w = New-Object -ComObject Word.Application; $w.Visible = $false; try { $d = $w.Documents.Open(${q(input)}, $false, $true); $d.SaveAs2(${q(out)}, 17); $d.Close(0) } finally { $w.Quit() }`;
-  return new Promise((ok, fail) => run('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', script], { windowsHide: true, timeout: 180000 },
-    (e, stdout, stderr) => (e ? fail(new Error(`Office couldn't convert ${basename(input)}: ${String(stderr || e.message).trim().slice(0, 200)}`)) : ok(out))));
+  return new Promise((ok, fail) => runPowerShell(/\.pptx?$/i.test(input) ? POWERPOINT : WORD, { HUB_IN: input, HUB_OUT: out }, { timeout: 180000 },
+    (e, stdout, stderr) => (e ? fail(new Error(`Office couldn't convert ${basename(input)}: ${String(stderr || e.message).trim().slice(0, 200)}`)) : ok(out)), run));
 }
 
 async function addImage(pdf, bytes, name) {
@@ -55,10 +57,13 @@ async function addImage(pdf, bytes, name) {
   page.drawImage(img, { x: (w - img.width * scale) / 2, y: (h - img.height * scale) / 2, width: img.width * scale, height: img.height * scale });
 }
 
-// Any mix of photos, PDFs and Office files, in the order given, as one PDF (bytes). skipped: files it couldn't use.
+// Any mix of photos, PDFs and Office files, in the order given, as one PDF (bytes). skipped: files it couldn't use
+// (skippedPaths: the same files, as paths).
 export async function makePdf(paths, { office = officeToPdf } = {}) {
   const pdf = await PDFDocument.create();
   const skipped = [];
+  const skippedPaths = [];
+  const skip = (path, why) => { skipped.push(`${basename(path)} (${why})`); skippedPaths.push(path); };
   const work = mkdtempSync(join(tmpdir(), 'make-pdf-'));
   try {
     for (const path of paths) {
@@ -67,13 +72,13 @@ export async function makePdf(paths, { office = officeToPdf } = {}) {
         else if (/\.pdf$/i.test(path) || OFFICE.test(path)) {
           const src = await PDFDocument.load(readFileSync(OFFICE.test(path) ? await office(path, work) : path), { ignoreEncryption: true });
           for (const p of await pdf.copyPages(src, src.getPageIndices())) pdf.addPage(p);
-        } else skipped.push(`${basename(path)} (not a photo, PDF or Office file)`);
+        } else skip(path, 'not a photo, PDF or Office file');
       } catch (e) {
-        skipped.push(`${basename(path)} (${e.message})`);
+        skip(path, e.message);
       }
     }
     if (!pdf.getPageCount()) throw new Error(`Nothing could be turned into a PDF${skipped.length ? `: ${skipped.join('; ')}` : ''}.`);
-    return { bytes: await pdf.save(), pages: pdf.getPageCount(), skipped };
+    return { bytes: await pdf.save(), pages: pdf.getPageCount(), skipped, skippedPaths };
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

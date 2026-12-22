@@ -5,6 +5,7 @@
 // Run: double-click setup.bat, or `npm run setup`.   `node setup-keys.js --check` only reports what's missing.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { APP_ID, FEATURES, GUILD_ID } from '../lib/config.js';
+import { otherLines } from './src/env-file.js';
 
 const ENV = new URL('./.env', import.meta.url);
 const DUMPER_DEFAULT = 'G:\\My Drive\\Hub Dumper';
@@ -186,7 +187,7 @@ async function syncVercel(env) {
 }
 
 function save(env) {
-  writeFileSync(ENV, [
+  const lines = [
     '# Engineering Study Hub PC bot settings. Made by setup-keys.js; run it again to change anything.',
     '# This file is git-ignored: never commit it or share it.',
     '',
@@ -205,8 +206,8 @@ function save(env) {
     `SKIP_FOLDERS=${env.SKIP_FOLDERS || ''}`,
     `BOOK_MB=${env.BOOK_MB || 15}`,
     `BOOK_PAGES=${env.BOOK_PAGES || 150}`,
-    '',
-  ].join('\n'));
+  ];
+  writeFileSync(ENV, [...lines, ...otherLines(env, lines), ''].join('\n'));
 }
 
 // ── main ──

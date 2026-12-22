@@ -3,7 +3,7 @@ import { CALENDAR, CHANNELS } from '../../../lib/config.js';
 import { db } from '../../../lib/db.js';
 import { fmtDay, isoDay, sleep } from '../../../lib/discord.js';
 import { forumsFor } from '../members.js';
-import { save, state } from '../state.js';
+import { saveNow, state } from '../state.js';
 
 const DAY = 24 * 3600 * 1000;
 const QUIET_DAYS = 14;
@@ -79,10 +79,10 @@ export async function runNudges(ctx) {
     ];
     const ok = await m.send(lines.filter((l) => l !== false && l !== undefined).join('\n')).then(() => true, () => false);
     state.lastNudged[m.id] = now;
+    saveNow(); // a crash mid-run must not send this one again
     if (ok) sent++;
     await sleep(1500);
   }
-  save();
   if (sent) ctx.log(`💌 Sent ${plural(sent, 'check-in')} to quiet members.`);
 }
 
@@ -112,10 +112,10 @@ export async function runExamPush(ctx) {
     ].filter((l) => l !== false && l !== undefined).join('\n');
     await m.send(msg).catch(() => {});
     done[m.id] = true;
+    saveNow();
     sent++;
     await sleep(1500);
   }
-  save();
   if (sent) ctx.log(`📅 Sent ${plural(sent, 'revision pack')} (${daysLeft} days to exams).`);
 }
 

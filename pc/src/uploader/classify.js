@@ -89,12 +89,14 @@ export async function classify(path, root, size, index) {
     if (!hints.kind) hints.kind = KINDS.find(([, re]) => re.test(part))?.[0];
   }
   const parts = [name.replace(extname(name), ''), ...folders]; // the file name, then each folder working outwards
+  // added in Crux: the folder starts with the unit the student picked (fromcrux.js), which counts before the file name
+  if (folders[1] === 'From Crux') parts.unshift(folders[0]);
 
   // 1-2: a unit code in the file name, then in each folder
   let code = null; let from = '';
   for (const [n, part] of parts.entries()) {
     const found = index.codesIn(part);
-    if (found.length) { code = found[0]; from = n === 0 ? 'name' : `folder "${part}"`; break; }
+    if (found.length) { code = found[0]; from = n === 0 && folders[1] !== 'From Crux' ? 'name' : `folder "${part}"`; break; }
   }
   // 3: a file or folder named by the unit's title ("Fluid Mechanics 2" in a "2.2" folder = EMM 205)
   const byTitle = (text) => unitFromTitle(text, { year: hints.year }, (index.titleUnits ||= fromPosts(index.byCode)));

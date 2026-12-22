@@ -1,0 +1,25 @@
+# Runs every test suite on each push and pull request. No secrets: the tests use fakes.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-latest # the PC bots run on Windows
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        suite: [root, pc, community, whatsapp, ops, study]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Install
+        shell: bash
+        run: for d in pc community whatsapp study; do (cd "$d" && npm ci --no-audit --no-fund); done
+      - run: node tools/check.js ${{ matrix.suite }}

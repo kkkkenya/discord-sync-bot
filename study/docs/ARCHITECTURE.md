@@ -119,7 +119,7 @@ The learner file (E5) and review state (E2) need no table. Both are computed fro
 
 ### 4.1 Per-student calls (in the request path)
 
-Every call goes through `structured()` in `server/ai.js`: a JSON schema, a system prompt, the content. Providers: Gemini (default), DeepSeek (Mimosa and Acrux, capped by `DEEPSEEK.monthlyCapUsd`). A POST to a route in `USES_AI` counts one AI action against the tier's daily limit (`server/usage.js`).
+Every call goes through `structured()` in `server/ai.js`: a JSON schema, a system prompt, the content. Providers: DeepSeek first on every plan until the month's cap (`DEEPSEEK.monthlyCapUsd`), then Gemini. Photos and recordings always go to Gemini. A POST to a route in `USES_AI` counts one AI action against the tier's daily limit (`server/usage.js`).
 
 The desktop app talks to `server/ai-relay.js`, which exposes Gemini, DeepSeek and GLM in the OpenAI format with per-plan models, effort and a daily count.
 

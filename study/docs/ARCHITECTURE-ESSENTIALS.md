@@ -33,6 +33,6 @@ The rules a build session must hold. Full detail: `ARCHITECTURE.md`. Product: `P
 - Write routes that need no AI go in the offline outbox pattern (`QUEUE` in `web/src/api.js`).
 
 ## Repo
-- Public repo. Never commit `.env*`, `data/`, logs, keys, `fixplan.md`, `fixplan-e.md`. Run `git diff --cached` before every commit.
+- Public repo. Never commit `.env*`, `data/`, logs, keys, `PLAN.md`, `archive/`. Run `git diff --cached` before every commit.
 - Secrets are asked for by `setup-web.js` with hidden input. Never print or paste a key.
 - Commits: `crux(e1): what`. Work on `main`. One concern per commit.

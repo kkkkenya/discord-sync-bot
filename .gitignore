@@ -9,12 +9,14 @@ study/dist/
 study/tutor/dist/
 study/dist-installer/
 
-# Local working plan (lists security findings; this repo is public)
-fixplan.md
-fixplan-e.md
-fixplan-f.md
-fixplan-g.md
-fixplan-h.md
+# Local only: the plan (it lists security findings; this repo is public) and everything it replaced.
+# tools/guard.js refuses these in a commit too.
+PLAN.md
+archive/
+fixplan*.md
+handover*.md
+not-built.md
+BUILD.md
 resume.md
 ops/data/
 ops/test/data/
@@ -31,16 +33,9 @@ study/android/*
 
 # WhatsApp reader: login session, picked groups, progress
 whatsapp/data/
-fixplan-j.md
 study/tools/scope-baseline.json
 
 # Local only, never public (owner, 2026-12-05): plans and notes, other people's photos and videos, tool settings
-BUILD.md
-crux-desktop-plan.md
-crux-size-memory-plan.md
-crux-tutor-session-analysis.md
-fixplan-i.md
-whatsapp-marketing.md
 units/
 New folder/
 ops/old-startup/
@@ -49,4 +44,4 @@ study/.claude/
 study/.dsh/
 study/.specify/
 crux-logo-animation/.hyperframes/
-fixplan-k.md
+brand/previews/

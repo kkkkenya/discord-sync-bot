@@ -9,6 +9,7 @@ import { createInterface } from 'node:readline';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { claim } from '../lib/one-copy.js';
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const DELAYS = [10, 30, 120, 300]; // seconds between tries while a bot keeps dying fast
@@ -144,13 +145,7 @@ if (import.meta.main) {
 
   // One supervisor at a time (Task Scheduler re-runs it every 15 minutes as a watchdog).
   const LOCK = join(DATA, at > 0 ? 'supervise-test.lock' : 'supervise.lock');
-  const other = (() => { try { return Number(readFileSync(LOCK, 'utf8')); } catch { return 0; } })();
-  if (other && other !== process.pid) {
-    let running = true;
-    try { process.kill(other, 0); } catch (e) { running = e.code === 'EPERM'; }
-    if (running) process.exit(0);
-  }
-  writeFileSync(LOCK, String(process.pid));
+  if (!await claim(LOCK)) process.exit(0);
 
   const STATE = join(DATA, 'state.json');
   const state = (() => { try { return JSON.parse(readFileSync(STATE, 'utf8')); } catch { return {}; } })();
@@ -176,7 +171,6 @@ if (import.meta.main) {
   const stop = () => {
     stopping = true;
     for (const b of bots) { b.collapse.flush(); b.event('supervisor stopping'); b.child?.kill(); }
-    try { if (readFileSync(LOCK, 'utf8') === String(process.pid)) unlinkSync(LOCK); } catch { /* gone */ }
     setTimeout(() => process.exit(0), 500);
   };
   process.on('SIGINT', stop);

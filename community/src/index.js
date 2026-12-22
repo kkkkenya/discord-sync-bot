@@ -2,11 +2,12 @@
 // The daily posts are sent by GitHub Actions (scheduler.js), so they go out even when this isn't running.
 //   npm start      chat          npm run try     also send any of today's posts not sent yet, right now
 import { config } from 'dotenv';
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { execFile } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { Client, Events, GatewayIntentBits } from 'discord.js';
 import { CHANNEL } from './config.js';
 import { onMessage } from './talk.js';
+import { claim, holderPid } from '../../lib/one-copy.js';
 
 config({ path: new URL('../.env', import.meta.url), quiet: true });
 for (const key of ['COMMUNITY_DISCORD_TOKEN', 'GEMINI_API_KEY']) {
@@ -14,11 +15,8 @@ for (const key of ['COMMUNITY_DISCORD_TOKEN', 'GEMINI_API_KEY']) {
 }
 
 // one copy at a time
-const LOCK = new URL('../data/bot.lock', import.meta.url);
-const other = (() => { try { return Number(readFileSync(LOCK, 'utf8')); } catch { return 0; } })();
-if (other) { try { process.kill(other, 0); console.error(`Already running (process ${other}).`); process.exit(1); } catch (e) { if (e.code === 'EPERM') process.exit(1); } }
-writeFileSync(LOCK, String(process.pid));
-process.on('exit', () => { try { unlinkSync(LOCK); } catch { /* gone */ } });
+const LOCK = fileURLToPath(new URL('../data/bot.lock', import.meta.url));
+if (!await claim(LOCK)) { console.error(`Already running (process ${holderPid(LOCK)}).`); process.exit(1); }
 
 const client = new Client({
   intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildMessages, GatewayIntentBits.MessageContent], // MessageContent: on in the Developer Portal

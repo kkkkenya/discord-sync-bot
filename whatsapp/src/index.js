@@ -10,7 +10,7 @@
 //   npm run dry-run            list what would be copied, copy nothing
 //   node src/index.js --code 2547XXXXXXXX   log in with a code typed on the phone instead of a QR
 //   node src/index.js --watch  keep running and copy new files as they arrive
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
@@ -22,6 +22,7 @@ import QRCode from 'qrcode';
 import qrcode from 'qrcode-terminal';
 import { destDir, fileName, freePath, parsePick, todo, wanted } from './plan.js';
 import { startRep } from './rep-run.js';
+import { claim, holderPid } from '../../lib/one-copy.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, '..', 'data');
@@ -56,15 +57,8 @@ function dropDir() {
 }
 
 // One run at a time: two would share the same WhatsApp login.
-function lock() {
-  const other = Number(readJson(LOCK, 0));
-  if (other && other !== process.pid) {
-    let running = true;
-    try { process.kill(other, 0); } catch (e) { running = e.code === 'EPERM'; }
-    if (running) { console.error(`Already running (process ${other}). Close that window first.`); process.exit(1); }
-  }
-  writeFileSync(LOCK, String(process.pid));
-  process.on('exit', () => { try { if (readFileSync(LOCK, 'utf8') === String(process.pid)) unlinkSync(LOCK); } catch { /* gone */ } });
+async function lock() {
+  if (!await claim(LOCK)) { console.error(`Already running (process ${holderPid(LOCK)}). Close that window first.`); process.exit(1); }
 }
 
 // The file messages seen in groups, kept between runs (group jid → message id → message). Only documents and
@@ -325,6 +319,6 @@ async function connect() {
   });
 }
 
-lock();
+await lock();
 console.log('Connecting to WhatsApp...');
 connect();

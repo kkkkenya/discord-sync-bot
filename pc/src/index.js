@@ -5,12 +5,13 @@
 //   npm run dry-run      show where every file in Hub Dumper and WATCH_DIRS would go, without uploading or changing anything
 //   npm run preview      the same, offline, no token needed (src/preview.js)
 import './env.js';
-import { readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { Client, Events, GatewayIntentBits, Partials } from 'discord.js';
 import cron from 'node-cron';
 import { FEATURES, GUILD_ID } from '../../lib/config.js';
 import { db } from '../../lib/db.js';
 import { isoDay } from '../../lib/discord.js';
+import { claim, holderPid } from '../../lib/one-copy.js';
 import { countdownLine, runDailyProblem } from './jobs/daily-problem.js';
 import { runDigest, runExamPush, runLeaderboard, runNudges, runStreakUpkeep } from './jobs/community.js';
 import { seedActivity, wireMembers } from './members.js';
@@ -38,15 +39,8 @@ const client = new Client({
 
 // One copy at a time: two would race through the same files and post them twice.
 if (!DRY) {
-  const LOCK = new URL('../data/bot.lock', import.meta.url);
-  const other = (() => { try { return Number(readFileSync(LOCK, 'utf8')); } catch { return 0; } })();
-  if (other && other !== process.pid) {
-    let running = true;
-    try { process.kill(other, 0); } catch (e) { running = e.code === 'EPERM'; }
-    if (running) { console.error(`The bot is already running (process ${other}). Close its window first, or wait for it.`); process.exit(1); }
-  }
-  writeFileSync(LOCK, String(process.pid));
-  process.on('exit', () => { try { if (readFileSync(LOCK, 'utf8') === String(process.pid)) unlinkSync(LOCK); } catch { /* gone already */ } });
+  const LOCK = fileURLToPath(new URL('../data/bot.lock', import.meta.url));
+  if (!await claim(LOCK)) { console.error(`The bot is already running (process ${holderPid(LOCK)}). Close its window first, or wait for it.`); process.exit(1); }
 }
 
 client.once(Events.ClientReady, async () => {

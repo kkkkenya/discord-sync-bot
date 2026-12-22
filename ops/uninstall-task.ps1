@@ -6,8 +6,11 @@ Unregister-ScheduledTask -TaskName 'Engineering Hub bots' -Confirm:$false -Error
 $lock = Join-Path $repo 'ops\data\supervise.lock'
 if (Test-Path $lock) {
   $id = [int](Get-Content $lock)
-  Get-CimInstance Win32_Process -Filter "ParentProcessId=$id" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
-  Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+  # After a crash or restart the id may belong to another program: only stop it if it is the supervisor.
+  if (Get-CimInstance Win32_Process -Filter "ProcessId=$id" | Where-Object { $_.CommandLine -like '*supervise.js*' }) {
+    Get-CimInstance Win32_Process -Filter "ParentProcessId=$id" | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+  }
   Remove-Item $lock -ErrorAction SilentlyContinue
 }
 $old = Join-Path $PSScriptRoot 'old-startup'

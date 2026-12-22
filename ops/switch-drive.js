@@ -14,6 +14,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { parseEnv } from 'node:util';
 import { fileURLToPath } from 'node:url';
+import { holderPid, isHeld } from '../lib/one-copy.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('..', import.meta.url)));
 
@@ -88,7 +89,7 @@ async function main() {
 
   // 1. stop the bots
   const lock = path.join(ROOT, 'ops', 'data', 'supervise.lock');
-  const pid = fs.existsSync(lock) ? fs.readFileSync(lock, 'utf8').trim() : '';
+  const pid = await isHeld(lock) ? String(holderPid(lock)) : ''; // a stale lock may name another program: never kill that
   if (pid) { try { execFileSync('taskkill', ['/PID', pid, '/T', '/F'], { stdio: 'ignore' }); console.log('Stopped the PC bots.'); } catch { console.log('The bots were not running.'); } }
   // 2. the new folders
   for (const f of ['Drop', 'Done', 'Problems', 'Sources']) fs.mkdirSync(path.join(newHome, f), { recursive: true });

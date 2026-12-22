@@ -5,12 +5,13 @@
 //   node src/send.js --to "EMM 312" --file msg.txt --yes     send
 //   node src/send.js --phone 2547XXXXXXXX --text "hi" --yes  a person instead of a group
 // Log in first with start.bat (the reader) if data/auth is empty.
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import makeWASocket, { Browsers, fetchLatestWaWebVersion, useMultiFileAuthState } from 'baileys';
 import pino from 'pino';
 import { findChat, phoneJid } from './target.js';
+import { claim, holderPid } from '../../lib/one-copy.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, '..', 'data');
@@ -30,14 +31,7 @@ if (!LIST && !text) fail('Nothing to send: give --file <path> or --text "...".')
 if (!LIST && !value('--to') && !value('--phone')) fail('No chat: give --to "<group name or id>" or --phone <number>.');
 
 // Same lock as the reader: two programs on one WhatsApp login knock each other off.
-if (existsSync(LOCK)) {
-  const other = Number(readFileSync(LOCK, 'utf8'));
-  let running = false;
-  try { process.kill(other, 0); running = true; } catch (e) { running = e.code === 'EPERM'; }
-  if (running && other !== process.pid) fail(`The WhatsApp reader is running (process ${other}). Close it first.`);
-}
-writeFileSync(LOCK, String(process.pid));
-process.on('exit', () => { try { if (readFileSync(LOCK, 'utf8') === String(process.pid)) unlinkSync(LOCK); } catch { /* gone */ } });
+if (!await claim(LOCK)) fail(`The WhatsApp reader is running (process ${holderPid(LOCK)}). Close it first.`);
 setTimeout(() => fail('Gave up after 2 minutes without finishing. Nothing more will be sent.'), 120000).unref();
 
 const { state, saveCreds } = await useMultiFileAuthState(AUTH);

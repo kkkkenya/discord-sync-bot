@@ -2,16 +2,19 @@
 // Sort buttons, and every slash command (/find, /group, /streak... see lib/commands.js).
 // Set as the app's Interactions Endpoint URL: https://<project>.vercel.app/api/interactions
 import { api, dm, isValidSignature, isoDay } from '../lib/discord.js';
-import { CHANNELS, GUILD_ID, MPESA, PRICES, ROLES, WHATSAPP } from '../lib/config.js';
+import { APP_ID, CHANNELS, GUILD_ID, MPESA, PRICES, ROLES, WHATSAPP } from '../lib/config.js';
 import { canSort, forwardTo, partsOf, postsFor } from '../lib/sorting.js';
 import { handleCommand, handleComponent } from '../lib/commands.js';
 import { handleLogAutocomplete } from '../lib/logbook.js';
 import { planFromForm, planName, rolesFor } from '../lib/plans.js';
+import { waitUntil } from '../lib/wait-until.js';
 
 const ADMINISTRATOR = 1n << 3n;
 const MANAGE_ROLES = 1n << 28n;
 const json = (obj) => new Response(JSON.stringify(obj), { headers: { 'Content-Type': 'application/json' } });
 const ephemeral = (content) => json({ type: 4, data: { content, flags: 64, allowed_mentions: { parse: [] } } });
+
+const CLAIMS_PER_DAY = 5;
 
 const paymentForm = {
   type: 9, // MODAL
@@ -55,13 +58,38 @@ const rejection = [
   `Still stuck? Message us on WhatsApp: ${WHATSAPP}`,
 ].join('\n');
 
+// Acknowledge a button press within Discord's 3 seconds, then finish. work(message) gets the message as it is now and
+// is skipped when its buttons are already gone (a double press, or someone else was first).
+async function later(i, work) {
+  const job = (async () => {
+    const now = await api('GET', `/channels/${i.channel_id}/messages/${i.message.id}`).catch(() => null);
+    const message = now?.content != null ? now : i.message;
+    if (message.components && !message.components.length) return;
+    await work(message);
+  })().catch(async (e) => {
+    console.error(e);
+    await api('POST', `/webhooks/${APP_ID}/${i.token}`, { content: 'That didn’t go through. Check the message and try again.', flags: 64 }).catch(() => {});
+  });
+  if (!waitUntil(job)) await job;
+  return json({ type: 6 }); // DEFERRED_UPDATE_MESSAGE: the message is edited with the bot's own rights
+}
+const edit = (i, content, components) => api('PATCH', `/channels/${i.channel_id}/messages/${i.message.id}`, { content, components, allowed_mentions: { parse: [] } });
+
 async function handleSort(i, user) {
   if (!(await canSort(i.member))) return ephemeral('Only reps and admins can sort files.');
   const [, action, fileMsgId] = i.data.custom_id.split(':');
-  const done = (line) => json({ type: 7, data: { content: `${i.message.content}\n\n${line}`, components: [], allowed_mentions: { parse: [] } } });
-  // every part of a split book, in order; destinations in parallel so we answer Discord within 3 seconds
-  const parts = partsOf(i.message?.content, fileMsgId);
-  const sendTo = (ids) => Promise.all(ids.map(async (id) => { for (const p of parts) await forwardTo(id, p, i.channel_id); }));
+  // the buttons go first (so a second press finds nothing to do), then every part of a split book, in order
+  const sortInto = (ids, line) => later(i, async (note) => {
+    const parts = partsOf(note.content, fileMsgId);
+    await edit(i, note.content, []);
+    const sent = await Promise.allSettled(ids.map(async (id) => { for (const p of parts) await forwardTo(id, p, i.channel_id); }));
+    const failed = sent.find((r) => r.status === 'rejected');
+    if (failed) {
+      console.error(failed.reason);
+      return edit(i, `${note.content}\n\n⚠️ Sorting failed part way. Check where it landed before trying again.`, note.components);
+    }
+    return edit(i, `${note.content}\n\n${line}`, []);
+  });
 
   if (i.type === 3 && action === 'start') {
     return json({ type: 9, data: {
@@ -71,8 +99,7 @@ async function handleSort(i, user) {
     } });
   }
   if (i.type === 3 && action === 'library') {
-    await sendTo([CHANNELS.library]);
-    return done(`📚 Sent to #pdf-library by <@${user.id}> on ${isoDay(new Date())}`);
+    return sortInto([CHANNELS.library], `📚 Sent to #pdf-library by <@${user.id}> on ${isoDay(new Date())}`);
   }
   if (i.type === 5 && action === 'form') {
     const raw = i.data.components[0].components[0].value.toUpperCase();
@@ -81,8 +108,7 @@ async function handleSort(i, user) {
     const code = `${m[1]} ${m[2]}`;
     const posts = await postsFor(code);
     if (!posts.length) return ephemeral(`There's no post for ${code} yet. Rename the file with its code and drop it in again; the bot creates the post.`);
-    await sendTo(posts.map((p) => p.id));
-    return done(`✅ Sorted into **${posts[0].name}**${posts.length > 1 ? ` (and its other-year post)` : ''} by <@${user.id}> on ${isoDay(new Date())}`);
+    return sortInto(posts.map((p) => p.id), `✅ Sorted into **${posts[0].name}**${posts.length > 1 ? ` (and its other-year post)` : ''} by <@${user.id}> on ${isoDay(new Date())}`);
   }
   return ephemeral('Unknown sort action.');
 }
@@ -94,7 +120,11 @@ export async function POST(request) {
   if (!signature || !timestamp || !isValidSignature(signature, timestamp, body)) {
     return new Response('invalid request signature', { status: 401 });
   }
-  const i = JSON.parse(body);
+  return handle(JSON.parse(body));
+}
+
+// A verified interaction (exported for tests).
+export async function handle(i) {
   if (i.type === 1) return json({ type: 1 }); // PING (Discord checks the endpoint with this)
 
   const user = i.member?.user || i.user;
@@ -115,23 +145,27 @@ export async function POST(request) {
 
       const perms = BigInt(i.member?.permissions || '0');
       if (!(perms & (ADMINISTRATOR | MANAGE_ROLES))) return ephemeral('Only staff can do that.');
-      const original = i.message.content;
-
       if (action === 'approve') {
-        for (const r of rolesFor(plan, ROLES)) await api('PUT', `/guilds/${GUILD_ID}/members/${uid}/roles/${r}`);
-        await api('DELETE', `/guilds/${GUILD_ID}/members/${uid}/roles/${ROLES.trial}`).catch(() => {});
-        const sent = await dm(uid, receipt(plan));
-        return json({ type: 7, data: {
-          content: `${original}\n\n✅ **Approved ${plan}** by <@${user.id}> on ${isoDay(new Date())}${sent ? '' : ' (receipt DM failed: their DMs are closed)'}`,
-          components: [], allowed_mentions: { parse: [] },
-        } });
+        return later(i, async (claim) => {
+          const line = `✅ **Approved ${plan}** by <@${user.id}> on ${isoDay(new Date())}`;
+          const write = (note, buttons = []) => edit(i, `${claim.content}\n\n${line}${note}`, buttons);
+          // the record goes in first: the daily job takes back roles that have no approval behind them
+          await write('');
+          try {
+            for (const r of rolesFor(plan, ROLES)) await api('PUT', `/guilds/${GUILD_ID}/members/${uid}/roles/${r}`);
+          } catch (e) {
+            console.error(e);
+            return write('\n⚠️ Giving the roles failed. Press Approve again, or add them by hand.', claim.components);
+          }
+          await api('DELETE', `/guilds/${GUILD_ID}/members/${uid}/roles/${ROLES.trial}`).catch(() => {});
+          if (!(await dm(uid, receipt(plan)))) await write(' (receipt DM failed: their DMs are closed)');
+        });
       }
       if (action === 'reject') {
-        const sent = await dm(uid, rejection);
-        return json({ type: 7, data: {
-          content: `${original}\n\n❌ **Rejected** by <@${user.id}> on ${isoDay(new Date())}${sent ? '' : ' (DM failed: their DMs are closed)'}`,
-          components: [], allowed_mentions: { parse: [] },
-        } });
+        return later(i, async (claim) => {
+          const sent = await dm(uid, rejection);
+          await edit(i, `${claim.content}\n\n❌ **Rejected** by <@${user.id}> on ${isoDay(new Date())}${sent ? '' : ' (DM failed: their DMs are closed)'}`, []);
+        });
       }
       return ephemeral('Unknown button.');
     }
@@ -150,6 +184,9 @@ export async function POST(request) {
       // flag a code that was already claimed (same SMS used twice)
       const recent = await api('GET', `/channels/${CHANNELS.payments}/messages?limit=100`);
       const reused = recent.find((m) => m.content.includes(`\`${code}\``));
+      const today = isoDay(new Date());
+      const mine = recent.filter((m) => m.content.startsWith('💰') && m.content.includes(`from <@${user.id}>`) && isoDay(new Date(m.timestamp)) === today);
+      if (mine.length >= CLAIMS_PER_DAY) return ephemeral(`You've already sent ${mine.length} payment claims today. Staff can see them all; if something is wrong, message us on WhatsApp: ${WHATSAPP}`);
       await api('POST', `/channels/${CHANNELS.payments}/messages`, {
         content: [
           `💰 **Payment claim** from <@${user.id}> (${user.username})`,
@@ -159,7 +196,8 @@ export async function POST(request) {
           ...(plan === 'vvip' && hasPremium ? ['Has Mimosa now: yes'] : []),
           ...((plan === 'vvip' || plan === 'vvipup') && held.includes(ROLES.vvip) ? ['Has Acrux now: yes, so this renews it. Check the amount (KES 999 for a new semester).'] : []),
           `M-Pesa code: \`${code}\``,
-          `Sent from: ${v.sender}`,
+          // one line, no markdown or mention characters: this is the only free text in an approval record
+          `Sent from: ${v.sender.replace(/\s+/g, ' ').replace(/[*<>`]/g, '').replace(/[[\]]/g, '\\$&')}`,
           reused ? `⚠️ This code was already claimed: ${reused.content.split('\n')[0]}` : `Check M-Pesa (${MPESA.number}) for this code and amount, then approve.`,
         ].join('\n'),
         components: [{ type: 1, components: [

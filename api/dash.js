@@ -4,13 +4,18 @@
 //   POST /api/dash?op=sort     { fileMsgId, noteMsgId, targets: [{kind:'unit',code}|{kind:'shelf',id}|{kind:'library'}] }
 //   GET  /api/dash?op=stats    members, trials, payments, money this semester
 import { api, isoDay } from '../lib/discord.js';
-import { CHANNELS, EXISTING, GUILD_ID, ROLES, SEMESTER_START, TRIAL_DAYS } from '../lib/config.js';
+import { APP_ID, CHANNELS, EXISTING, GUILD_ID, ROLES, SEMESTER_START, TRIAL_DAYS } from '../lib/config.js';
 import { APPROVED, priceOf } from '../lib/plans.js';
 import { allUnitPosts, SHELVES } from '../lib/sorting.js';
 import { currentUser } from '../lib/session.js';
-import { deskQueue, deskSort, sortButton } from '../lib/hub-desk.js';
+import { deskQueue, deskSort, isStaff, sortButton } from '../lib/hub-desk.js';
 
 const DAY = 24 * 3600 * 1000;
+// the cookie lasts a week; staff is asked again (cached 10 minutes), so a removed rep loses the dashboard
+const staffUser = async (request) => {
+  const user = currentUser(request);
+  return user && (await isStaff(user.uid)) ? user : null;
+};
 const ADMINISTRATOR = 1n << 3n;
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
 
@@ -57,14 +62,14 @@ async function stats() {
     .map((t) => ({ name: t.name, ends: new Date(t.ends).toISOString() }));
 
   const payments = payMsgs.filter((m) => m.content.startsWith('💰')).map((m) => {
-    const ok = m.content.match(APPROVED);
+    const ok = m.author?.id === APP_ID ? m.content.match(APPROVED) : null;
     const plan = ok ? ok[1] : /Plan: \*\*Upgrade to Acrux/.test(m.content) ? 'vvipup' : /Plan: \*\*Upgrade/.test(m.content) ? 'upgrade'
       : /Plan: \*\*Acrux/.test(m.content) ? 'vvip' : /Plan: \*\*(Premium|Mimosa)/.test(m.content) ? 'premium' : 'basic';
     return {
       who: (m.content.match(/from <@\d+> \(([^)]+)\)/) || [])[1] || '?',
       plan,
       status: ok ? 'approved' : /❌ \*\*Rejected/.test(m.content) ? 'rejected' : 'pending',
-      date: ok ? ok[2] : m.timestamp.slice(0, 10),
+      date: ok ? ok[2] : isoDay(new Date(m.timestamp)),
     };
   });
   const approvedThisSemester = payments.filter((p) => p.status === 'approved' && new Date(`${p.date}T12:00:00+03:00`) >= SEMESTER_START);
@@ -88,7 +93,7 @@ async function stats() {
 }
 
 export async function GET(request) {
-  const user = currentUser(request);
+  const user = await staffUser(request);
   if (!user) return json({ error: 'signed-out' }, 401);
   const op = new URL(request.url).searchParams.get('op');
   try {
@@ -104,7 +109,7 @@ export async function GET(request) {
 }
 
 export async function POST(request) {
-  const user = currentUser(request);
+  const user = await staffUser(request);
   if (!user) return json({ error: 'signed-out' }, 401);
   if (new URL(request.url).searchParams.get('op') !== 'sort') return json({ error: 'unknown op' }, 404);
   try {

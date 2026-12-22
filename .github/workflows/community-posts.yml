@@ -14,6 +14,8 @@ on:
     - cron: '5 16 * * *'   # 19:05 news
     - cron: '30 18 * * *'  # 21:30 catch-up
   workflow_dispatch: {}
+permissions:
+  contents: read
 concurrency: community-posts
 jobs:
   post:

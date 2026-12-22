@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { parseEnv } from 'node:util';
 import { jidNormalizedUser, normalizeMessageContent } from 'baileys';
-import { decide, dayLabel, extract, formatDigest, formatPost, hubLinks, keyOf, textOf, todayOf, worthReading } from './rep.js';
+import { decide, dayLabel, extract, formatDigest, formatPost, hubLinks, keyOf, MAX_POSTS_A_DAY, textOf, todayOf, worthReading } from './rep.js';
 import { findChat } from './target.js';
 
 const DEFAULT_WATCH = ['MECH ENGINEERING Communication', 'MechEs Engineering Hub', 'MECHANICAL DEPT CLASSREPS', 'KU S.E.T CLASS REPS FORUM'];
@@ -48,7 +48,7 @@ export async function startRep(getSock, { data, root }) {
     if (r.chat) watch.set(r.chat.id, r.chat.name); else console.log(`[rep] can't find group "${name}": ${r.error}`);
   }
   const cls = findChat(groups, classGroup).chat;
-  if (!cls) { console.log(`[rep] no class group ("${classGroup}"): the watcher is off. Put its name in whatsapp/data/class-group.txt.`); return () => {}; }
+  if (!cls) { console.log(`[rep] no class group ("${classGroup}"): the watcher is off. Put its name in whatsapp/data/class-group.txt.`); return async () => {}; }
   const me = getSock().user;
   const selves = new Set([me?.id, me?.lid].filter(Boolean).map((j) => jidNormalizedUser(j)));
   const self = jidNormalizedUser(me.id);
@@ -64,12 +64,13 @@ export async function startRep(getSock, { data, root }) {
     if (item.date && !state.events.some((e) => keyOf(e) === k)) state.events.push({ ...item, source: { group: item.source.group, groupId: item.source.groupId, time: item.source.time } });
   };
   const postItems = async (items, now) => {
-    if (!items.length) return;
-    if (await send(cls.id, formatPost(items))) {
-      for (const i of items) { state.sent.push(keyOf(i)); remember(i); }
-      state.posts = { date: todayOf(now), count: (state.posts.date === todayOf(now) ? state.posts.count : 0) + 1 };
-    }
+    if (!items.length) return true;
+    if (!await send(cls.id, formatPost(items))) return false;
+    for (const i of items) { state.sent.push(keyOf(i)); remember(i); }
+    state.posts = { date: todayOf(now), count: (state.posts.date === todayOf(now) ? state.posts.count : 0) + 1 };
+    return true;
   };
+  const hold = (item) => { state.held.push(item); state.sent.push(keyOf(item)); };
 
   let busy = false;
   async function tick() {
@@ -82,7 +83,7 @@ export async function startRep(getSock, { data, root }) {
       state.events = state.events.filter((e) => e.date >= today);
       state.sent = state.sent.slice(-500);
       state.selfSent = state.selfSent.slice(-500);
-      const ctx = () => ({ now, classId: cls.id, sent: new Set([...state.sent, ...state.selfSent]), postsToday: state.posts.count, paused: paused() });
+      const ctx = () => ({ now, classId: cls.id, sent: new Set(state.sent), selfSent: new Set(state.selfSent), postsToday: state.posts.count, paused: paused() });
 
       // 1. new messages -> items
       while (state.buffer.length) {
@@ -95,14 +96,14 @@ export async function startRep(getSock, { data, root }) {
           const what = decide(item, ctx());
           console.log(`[rep] ${what}: ${item.kind} ${item.unit || '?'} ${item.date || item.when || '?'} "${item.title}" (${item.source.group})`);
           if (what === 'post' && !post.some((p) => keyOf(p) === keyOf(item))) post.push(item);
-          else if (what === 'hold') { state.held.push(item); state.sent.push(keyOf(item)); }
+          else if (what === 'hold') hold(item);
           else if (what === 'remember') { remember(item); state.sent.push(keyOf(item)); }
           else if (what === 'self') { notes.push(item); state.selfSent.push(keyOf(item)); }
         }
-        await postItems(post, now);
+        if (!await postItems(post, now)) post.forEach(hold); // couldn't send: tried again from the held list
         const hour0 = new Date(now + 3 * 3600000).getUTCHours();
         const hub = hubLinks(items, { links, linked: state.linked, now, titles: unitNames });
-        if (hub && !paused() && state.posts.count < 3 && hour0 >= 7 && hour0 < 22 && await send(cls.id, hub.text)) {
+        if (hub && !paused() && state.posts.count < MAX_POSTS_A_DAY && hour0 >= 7 && hour0 < 22 && await send(cls.id, hub.text)) {
           for (const u of hub.units) state.linked[u] = now;
           state.posts.count += 1;
         }
@@ -112,12 +113,12 @@ export async function startRep(getSock, { data, root }) {
         save();
       }
 
-      // 2. held overnight -> the morning
+      // 2. held overnight (or not sent) -> the morning, or the next tick
       const hour = new Date(now + 3 * 3600000).getUTCHours();
       if (state.held.length && hour >= 7 && hour < 22 && !paused()) {
-        const due = state.held.filter((i) => !i.date || i.date >= today);
-        state.held = [];
-        await postItems(due.slice(0, 5), now);
+        state.held = state.held.filter((i) => !i.date || i.date >= today);
+        const due = state.held.slice(0, 5); // the rest wait their turn
+        if (state.posts.count < MAX_POSTS_A_DAY && await postItems(due, now)) state.held = state.held.filter((i) => !due.includes(i));
         save();
       }
 

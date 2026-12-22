@@ -15,7 +15,7 @@ import { dirname, join, relative } from 'node:path';
 import { createInterface } from 'node:readline/promises';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
-import makeWASocket, { Browsers, BufferJSON, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion, isJidGroup, normalizeMessageContent, useMultiFileAuthState } from 'baileys';
+import makeWASocket, { Browsers, BufferJSON, DisconnectReason, downloadMediaMessage, fetchLatestWaWebVersion, isJidGroup, normalizeMessageContent } from 'baileys';
 import pino from 'pino';
 import { exec } from 'node:child_process';
 import QRCode from 'qrcode';
@@ -24,6 +24,9 @@ import { destDir, fileName, freePath, parsePick, todo, wanted } from './plan.js'
 import { startRep } from './rep-run.js';
 import { claim, holderPid } from '../../lib/one-copy.js';
 import { quiet } from './quiet.js';
+import { flushAuth, retryCache, useAtomicAuthState } from './auth.js';
+import { closeAction, isLinked, setAsideAuth } from './connection.js';
+import { clearInbox, readInbox } from './inbox.js';
 
 quiet();
 
@@ -34,6 +37,7 @@ const GROUPS = join(DATA, 'groups.json');
 const STATE = join(DATA, 'state.json');
 const STORE = join(DATA, 'messages.json');
 const LOCK = join(DATA, 'run.lock');
+const INBOX = join(DATA, 'inbox.json'); // what send.js received while this was off
 mkdirSync(DATA, { recursive: true });
 
 const args = process.argv.slice(2);
@@ -82,7 +86,8 @@ function remember(msg) {
   dirty = true;
 }
 const saveStore = () => { if (dirty) { writeJson(STORE, store, BufferJSON.replacer); dirty = false; } };
-setInterval(saveStore, 10000).unref();
+const retries = retryCache(join(DATA, 'retries.json'));
+setInterval(() => { saveStore(); retries.save(); }, 10000).unref();
 
 // Protobuf numbers come back as Long objects ({ low, high }) once saved and read back.
 const num = (v) => (v && typeof v === 'object' ? (v.high || 0) * 2 ** 32 + (v.low >>> 0) : Number(v || 0));
@@ -210,7 +215,11 @@ async function main(sock) {
   if (flag('--groups') || value('--pick') || !groups.length) groups = await pickGroups(sock);
   if (!groups.length) { console.log('No groups picked. Run: npm run groups'); return; }
   const drop = dropDir();
-  if (!existsSync(dirname(drop))) { console.error(`${dirname(drop)} isn't there. Is Google Drive running?`); return; }
+  if (!existsSync(dirname(drop))) {
+    console.error(`${dirname(drop)} isn't there. Is Google Drive running?`);
+    if (!WATCH) return;
+    while (!existsSync(dirname(drop))) await sleep(60000); // files are still remembered meanwhile, and copied once it's back
+  }
   const state = await copyAll(sock, groups, drop);
 
   if (WATCH && !DRY) {
@@ -228,9 +237,26 @@ if (WATCH) process.on('uncaughtException', (e) => {
   const text = `${e?.message} ${e?.cause?.code || e?.code || ''}`;
   if (/terminated|ERR_HTTP2|ECONNRESET|ETIMEDOUT|socket hang up|aborted/i.test(text)) { console.error(`  network error, carrying on: ${text.slice(0, 120)}`); return; }
   console.error(e);
-  process.exit(1);
+  shutdown(1);
 });
 let currentSock = null; // the newest connection: the watcher sends on it
+
+// Stopping: close the socket, then wait until the keys are on disk. A process ended halfway through saving a key
+// leaves that contact's messages unreadable ("Bad MAC").
+let stopping = false;
+async function shutdown(code) {
+  if (stopping) return;
+  stopping = true;
+  setTimeout(() => process.exit(code), 9000).unref();
+  try {
+    await currentSock?.end(undefined);
+    saveStore();
+    retries.save();
+    await flushAuth();
+  } catch (e) { console.error(`  while stopping: ${e.message}`); }
+  process.exit(code);
+}
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK', 'supervisor-gone']) process.on(signal, () => shutdown(0));
 async function onNew(sock, messages) {
   for (const raw of messages) {
     remember(raw);
@@ -249,6 +275,7 @@ ${g.name}:`);
 }
 
 let unscanned = 0;
+let repStarting = false;
 
 // The terminal QR is too wide to scan on some screens: the same QR as a big image in the browser, which reloads
 // itself every 3 seconds because WhatsApp swaps the QR every 20 seconds or so.
@@ -262,7 +289,12 @@ async function showQr(qr) {
   if (!qrShown) { qrShown = true; exec(`start "" "${QR_PAGE}"`); }
 }
 async function connect() {
-  const { state, saveCreds } = await useMultiFileAuthState(AUTH);
+  if (currentSock) { // the old one is finished with, and its writes are on disk, before the login is read again
+    await currentSock.end(undefined);
+    await flushAuth();
+  }
+  if (stopping) return;
+  const { state, saveCreds } = await useAtomicAuthState(AUTH);
   if (process.env.SUPERVISED && !state.creds.me) {
     // under ops/supervise.js nobody is at the screen to scan: say so once and wait, instead of opening QR pages on every restart
     console.error('WhatsApp is not linked on this PC. Double-click whatsapp\\start.bat and scan the QR; the supervisor picks it up after a restart.');
@@ -278,13 +310,15 @@ async function connect() {
     syncFullHistory: true, // ask the phone for as much past history as it will share when linking
     markOnlineOnConnect: false, // so your phone keeps getting notifications while this runs
     shouldSyncHistoryMessage: () => true,
+    msgRetryCounterCache: retries,
   });
   currentSock = sock;
-  sock.ev.on('creds.update', saveCreds);
+  sock.ev.on('creds.update', () => saveCreds().catch((e) => console.error(`  couldn't save the login: ${e.message}`)));
   sock.ev.on('messaging-history.set', ({ messages }) => messages.forEach(remember));
-  sock.ev.on('messages.upsert', ({ messages }) => onNew(sock, messages));
+  sock.ev.on('messages.upsert', ({ messages }) => onNew(sock, messages).catch((e) => console.error(`  message: ${e.message}`)));
   let asked = false;
   sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
+    if (stopping || sock !== currentSock) return;
     if (qr && !phone) {
       console.log('\nScan this with WhatsApp on your phone: Settings → Linked devices → Link a device.');
       qrcode.generate(qr, { small: true });
@@ -296,32 +330,52 @@ async function connect() {
       console.log(`\nOn your phone: WhatsApp → Linked devices → Link a device → Link with phone number instead, then type ${code}`);
     }
     if (connection === 'open') {
+      unscanned = 0;
       if (qrShown) writeFileSync(QR_PAGE, '<meta charset="utf-8"><body style="font:24px sans-serif;text-align:center;padding:80px">Linked. You can close this tab.</body>');
-      if (WATCH && REP && !DRY && !rep) { // first: the watcher shouldn't wait for the file copying
+      if (WATCH && REP && !DRY && !rep && !repStarting) { // first: the watcher shouldn't wait for the file copying
+        repStarting = true; // a reconnect while it starts must not start a second one
         try { rep = await startRep(() => currentSock, { data: DATA, root: join(HERE, '..', '..') }); } catch (e) { console.error(`rep: couldn't start: ${e.message}`); }
+        repStarting = false;
+        if (rep) await takeInbox();
       }
       try { await main(sock); } catch (e) { console.error(e); }
-      if (!WATCH || DRY) { saveStore(); sock.end(undefined); process.exit(0); }
+      if (!WATCH || DRY) await shutdown(0);
     }
     if (connection === 'close') {
       const code = lastDisconnect?.error?.output?.statusCode;
-      if (code === DisconnectReason.loggedOut && state.creds.registered) {
-        rmSync(AUTH, { recursive: true, force: true });
-        console.error('WhatsApp logged this device out. Run again to scan a new QR.');
+      const next = closeAction({ code, linked: isLinked(state.creds), unscanned, watch: WATCH, started });
+      unscanned = next.unscanned;
+      if (next.action === 'none') return;
+      if (next.action === 'loggedOut') {
+        stopping = true; // nothing more is saved into the old login
+        await flushAuth();
+        try { console.error(`WhatsApp logged this device out. The old login is kept in ${setAsideAuth(AUTH)}. Run again to scan a new QR.`); }
+        catch (e) { console.error(`WhatsApp logged this device out, and data\\auth couldn't be renamed (${e.code}). Rename it by hand, then run again.`); }
         process.exit(1);
       }
-      if (started && !WATCH) return;
-      if (!state.creds.registered && ++unscanned > 8) { // QRs keep expiring: nobody is at the PC
-        console.error('No QR scanned for a while, stopping. Double-click whatsapp\\start.bat when your phone is ready.');
-        process.exit(1);
-      }
+      if (next.action === 'replaced') { console.error('Another copy opened this WhatsApp login (440). Stopping this one.'); return shutdown(1); }
+      if (next.action === 'noScan') { console.error('No QR scanned for a while, stopping. Double-click whatsapp\\start.bat when your phone is ready.'); return shutdown(1); }
       console.log(code === DisconnectReason.restartRequired ? 'Linked. Reconnecting...' : `Connection closed (${code || lastDisconnect?.error?.message}). Reconnecting in 10 seconds...`);
-      await sleep(code === DisconnectReason.restartRequired ? 0 : 10000);
-      connect();
+      await sleep(next.delayMs);
+      start();
     }
   });
 }
+const start = () => connect().catch((e) => { console.error(`Couldn't connect: ${e.message}`); return shutdown(1); });
+
+// What send.js received while this was off. Kept until the class-rep watcher has seen it too.
+const missed = [];
+async function takeInbox() {
+  for (const m of missed.splice(0)) if (rep) await rep(m).catch((e) => console.error(`  rep: ${e.message}`));
+  clearInbox(INBOX);
+}
 
 await lock();
+missed.push(...readInbox(INBOX));
+if (missed.length) {
+  missed.forEach(remember);
+  saveStore();
+  if (!REP) takeInbox();
+}
 console.log('Connecting to WhatsApp...');
-connect();
+start();

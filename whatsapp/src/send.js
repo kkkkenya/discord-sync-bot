@@ -8,11 +8,13 @@
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import makeWASocket, { Browsers, fetchLatestWaWebVersion, useMultiFileAuthState } from 'baileys';
+import makeWASocket, { Browsers, fetchLatestWaWebVersion } from 'baileys';
 import pino from 'pino';
 import { findChat, phoneJid } from './target.js';
 import { claim, holderPid } from '../../lib/one-copy.js';
 import { quiet } from './quiet.js';
+import { flushAuth, useAtomicAuthState } from './auth.js';
+import { addToInbox } from './inbox.js';
 
 quiet();
 
@@ -20,6 +22,7 @@ const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, '..', 'data');
 const AUTH = join(DATA, 'auth');
 const LOCK = join(DATA, 'run.lock');
+const INBOX = join(DATA, 'inbox.json');
 
 const args = process.argv.slice(2);
 const flag = (name) => args.includes(name);
@@ -35,18 +38,34 @@ if (!LIST && !value('--to') && !value('--phone')) fail('No chat: give --to "<gro
 
 // Same lock as the reader: two programs on one WhatsApp login knock each other off.
 if (!await claim(LOCK)) fail(`The WhatsApp reader is running (process ${holderPid(LOCK)}). Close it first.`);
-setTimeout(() => fail('Gave up after 2 minutes without finishing. Nothing more will be sent.'), 120000).unref();
 
-const { state, saveCreds } = await useMultiFileAuthState(AUTH);
+// Always out through here once connected: the socket is closed and the keys are on disk first ("Bad MAC" otherwise).
+let sock = null, leaving = false;
+async function leave(code, message) {
+  if (leaving) return;
+  leaving = true;
+  if (message) console.error(message);
+  setTimeout(() => process.exit(code), 9000).unref();
+  try { await sock?.end(undefined); await flushAuth(); } catch (e) { console.error(`While closing: ${e.message}`); }
+  process.exit(code);
+}
+setTimeout(() => leave(1, 'Gave up after 2 minutes without finishing. Nothing more will be sent.'), 120000).unref();
+for (const signal of ['SIGINT', 'SIGTERM', 'SIGBREAK']) process.on(signal, () => leave(1, 'Stopped.'));
+
+const { state, saveCreds } = await useAtomicAuthState(AUTH);
 if (!state.creds.me) fail('This PC is not linked to WhatsApp yet. Double-click whatsapp\\start.bat and scan the QR first.');
 const { version } = await fetchLatestWaWebVersion({}).catch(() => ({}));
-const sock = makeWASocket({
+sock = makeWASocket({
   auth: state, logger: pino({ level: process.env.LOG_LEVEL || 'silent' }), ...(version ? { version } : {}),
   browser: Browsers.windows('Chrome'), // must match the reader, or WhatsApp treats it as a new device
   markOnlineOnConnect: false,
   shouldSyncHistoryMessage: () => false,
 });
-sock.ev.on('creds.update', saveCreds);
+sock.ev.on('creds.update', () => saveCreds().catch((e) => console.error(`Couldn't save the login: ${e.message}`)));
+// messages waiting on WhatsApp come to this connection, and only once: keep them for the reader
+sock.ev.on('messages.upsert', ({ messages }) => addToInbox(INBOX, messages));
+let caughtUp = () => {};
+const offlineDone = new Promise((r) => { caughtUp = r; });
 
 async function run() {
   const groups = Object.values(await sock.groupFetchAllParticipating())
@@ -64,13 +83,13 @@ async function run() {
   let chat;
   if (value('--phone')) {
     const jid = phoneJid(value('--phone'));
-    if (!jid) fail('That phone number looks too short. Use the full number with country code, e.g. 2547XXXXXXXX.');
+    if (!jid) throw new Error('That phone number looks too short. Use the full number with country code, e.g. 2547XXXXXXXX.');
     const [found] = await sock.onWhatsApp(jid);
-    if (!found?.exists) fail(`${value('--phone')} is not on WhatsApp.`);
+    if (!found?.exists) throw new Error(`${value('--phone')} is not on WhatsApp.`);
     chat = { id: found.jid, name: `+${jid.split('@')[0]}` };
   } else {
     const r = findChat(groups, value('--to'));
-    if (!r.chat) fail(`${r.error}${r.matches.length ? `\n${r.matches.map(show).join('\n')}` : ''}\nNothing sent.`);
+    if (!r.chat) throw new Error(`${r.error}${r.matches.length ? `\n${r.matches.map(show).join('\n')}` : ''}\nNothing sent.`);
     chat = r.chat;
   }
 
@@ -82,13 +101,15 @@ async function run() {
 }
 
 let done = false;
-sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-  if (qr) fail('WhatsApp wants a new QR scan: this PC was unlinked. Double-click whatsapp\\start.bat to link again.');
+sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr, receivedPendingNotifications }) => {
+  if (receivedPendingNotifications) caughtUp();
+  if (qr) return leave(1, 'WhatsApp wants a new QR scan: this PC was unlinked. Double-click whatsapp\\start.bat to link again.');
   if (connection === 'open' && !done) {
     done = true;
-    try { await run(); } catch (e) { console.error(`Failed: ${e.message}`); process.exitCode = 1; }
-    sock.end(undefined);
-    process.exit();
+    let code = 0;
+    try { await run(); } catch (e) { console.error(`Failed: ${e.message}`); code = 1; }
+    await Promise.race([offlineDone, sleep(20000)]); // until the waiting messages have all come in
+    await leave(code);
   }
-  if (connection === 'close' && !done) fail(`WhatsApp closed the connection (${lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.message}). Nothing sent.`);
+  if (connection === 'close' && !done) await leave(1, `WhatsApp closed the connection (${lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.message}). Nothing sent.`);
 });

@@ -124,6 +124,28 @@ export const worthReading = (text) => {
   return t.length >= 8 && !/^https?:\/\/\S+$/.test(t) && CLASS_WORDS.test(t);
 };
 
+// The model's words come from whatever a group member typed, and they are posted from the owner's WhatsApp. So the title
+// of anything with a unit is written here from the kind and unit, and other free text loses links and numbers.
+const LINK = /\b(?:https?:\/\/|www\.)\S+|\b[\w-]+(?:\.[\w-]+)*\.(?:com|net|org|info|io|co|ke|me|app|ly|xyz|site|link|gd|gl|to|tk)\b(?:\/\S*)?/gi;
+const NUMBER = /\+?\d(?:[\s().-]*\d){4,}/g; // phone, till and account numbers
+const scrub = (s, max) => String(s || '').replace(LINK, ' ').replace(NUMBER, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const LABEL = { cat: 'CAT', exam: 'exam', assignment: 'assignment', deadline: 'deadline', class_reminder: 'class', class_change: 'class moved', class_cancelled: 'class cancelled', notice: 'notice' };
+const ASKS = /\b(pay\w*|send|kes|ksh|m-?pesa|paybill|till|click|link|join|call|text|inbox|whatsapp)\b/i;
+
+function titleOf(kind, unit, text, units) {
+  const name = units.find((u) => u.codes.includes(unit))?.title || unit;
+  // "assignment" covers reports and presentations: keep the message's own word, from that fixed list
+  const word = kind === 'assignment' && text.match(/\b(presentation|report|project|tutorial|homework)s?\b/i)?.[1].toLowerCase();
+  const numbers = kind === 'cat' ? [...text.matchAll(/\bcat\s?([1-3])\b/gi)] : [];
+  return `${name} ${word || LABEL[kind]}${numbers.length === 1 ? ` ${numbers[0][1]}` : ''}`;
+}
+
+// A venue: short, plain characters, no dots (so no links), no long numbers, nothing asking the reader to do something.
+function placeOf(place) {
+  const s = typeof place === 'string' ? place.trim() : '';
+  return /^[\p{L}\p{N} ,&'()/-]{1,30}$/u.test(s) && !/\d{5}/.test(s.replace(/[\s()-]/g, '')) && !ASKS.test(s) ? s : null;
+}
+
 /** The model's JSON -> checked items. Anything not right is dropped, never guessed. */
 export function parseItems(raw, batch, { units = [] } = {}) {
   let data;
@@ -133,18 +155,19 @@ export function parseItems(raw, batch, { units = [] } = {}) {
   for (const it of list) {
     const n = Number(it?.source);
     const src = Number.isInteger(n) && n >= 1 && n <= batch.length ? batch[n - 1] : null;
-    const title = String(it?.title || '').replace(/\s+/g, ' ').trim().slice(0, 120);
-    if (!src || !KINDS.includes(it?.kind) || !title || !EVIDENCE[it.kind].test(src.text)) continue;
-    const when = String(it.when || '').slice(0, 80);
+    const said = String(it?.title || '').replace(/\s+/g, ' ').trim().slice(0, 300);
+    if (!src || !KINDS.includes(it?.kind) || !said || !EVIDENCE[it.kind].test(src.text)) continue;
+    const when = scrub(it.when, 80);
     const one = batch.length === 1; // one message per call: its own text can fill the unit and the date
+    const unit = unitOf(`${it.unit || ''} ${said}`, units) || (one ? unitOf(src.text, units) : null);
     out.push({
       kind: it.kind,
-      unit: unitOf(`${it.unit || ''} ${title}`, units) || (one ? unitOf(src.text, units) : null),
-      title,
+      unit,
+      title: unit ? titleOf(it.kind, unit, src.text, units) : scrub(said, 120) || LABEL[it.kind],
       when,
-      date: resolveWhen(when, src.time) || (one ? resolveWhen(src.text, src.time) : null),
-      time: timeOf(when) || (one ? timeOf(src.text) : ''),
-      place: typeof it.place === 'string' && it.place.trim() ? it.place.trim().slice(0, 60) : null,
+      date: resolveWhen(it.when && String(it.when).slice(0, 80), src.time) || (one ? resolveWhen(src.text, src.time) : null),
+      time: timeOf(it.when) || (one ? timeOf(src.text) : ''),
+      place: placeOf(it.place),
       urgent: it.urgent === true,
       confidence: ['high', 'medium', 'low'].includes(it.confidence) ? it.confidence : 'low',
       source: src,
@@ -164,13 +187,15 @@ export function keyOf(item) {
  *  remember  only the evening summary (the class group said it already)
  *  self      to the owner's own chat, for their information (not clear enough, paused, or the day's posts used up)
  *  skip      nothing (already announced, or over) */
-export function decide(item, { now, classId, sent = new Set(), postsToday = 0, paused = false }) {
+export function decide(item, { now, classId, sent = new Set(), selfSent = new Set(), postsToday = 0, paused = false }) {
   const today = todayOf(now);
+  // told to the owner only: not told again, but a later clear message can still take it to the class
+  const self = () => (selfSent.has(keyOf(item)) ? 'skip' : 'self');
   if (item.date && item.date < today) return 'skip';
   if (sent.has(keyOf(item))) return 'skip';
   if (item.source.groupId === classId) return item.unit && item.date ? 'remember' : 'skip'; // the class saw it already
-  if (!item.unit || !item.date || item.confidence !== 'high') return 'self';
-  if (paused || postsToday >= MAX_POSTS_A_DAY) return 'self';
+  if (!item.unit || !item.date || item.confidence !== 'high') return self();
+  if (paused || postsToday >= MAX_POSTS_A_DAY) return self();
   const hour = nairobi(now).getUTCHours() + nairobi(now).getUTCMinutes() / 60;
   if (hour >= 22 || hour < 6.5) return item.urgent && item.date <= addDays(today, 1) ? 'post' : 'hold';
   return 'post';
@@ -241,7 +266,7 @@ export function prompt(batch, { now, units = [] }) {
     'Ignore chat, jokes, greetings, questions nobody answered, links, adverts and elections. If nothing qualifies, return an empty list.',
     units.length ? `This class's units: ${units.map((u) => `${u.codes[0]} ${u.title}`).join('; ')}.` : '',
   ].filter(Boolean).join('\n');
-  const user = batch.map((m, i) => `${i + 1}. [${m.group}] ${m.sender || 'someone'}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 600)}`).join('\n');
+  const user = batch.map((m, i) => `${i + 1}. [${m.group}] ${String(m.sender || '').replace(/\s+/g, ' ').trim().slice(0, 40) || 'someone'}: ${String(m.text).replace(/\s+/g, ' ').slice(0, 600)}`).join('\n');
   return [{ role: 'system', content: system }, { role: 'user', content: user }];
 }
 

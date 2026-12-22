@@ -61,7 +61,7 @@ export async function collectFromCrux(dumper, log = console.log) {
 
 // After the uploader is done with a file from Crux: its upload(s) marked posted (one credit), merged (photos that
 // became one PDF with another) or duplicate (the hub had it: no credit). Reaching the goal sends the congratulations.
-export async function markPosted(path, outcome, log = console.log, { update = db.update, select = db.select, tell = dm } = {}) {
+export async function markPosted(path, outcome, log = console.log, { update = db.update, select = db.select, tell = dm, today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' }) } = {}) {
   const batch = state.fromCrux?.[dirname(path)];
   if (!batch || !outcome) return;
   const name = basename(path);
@@ -80,7 +80,6 @@ export async function markPosted(path, outcome, log = console.log, { update = db
   save();
   if (outcome !== 'posted') return;
   const count = (await select('crux_uploads', creditsQuery(batch.user_id))).length;
-  const today = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
   if (count === REWARD.goal && earned(count, today)) {
     const until = new Date(`${REWARD.end}T12:00:00+03:00`).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', timeZone: 'Africa/Nairobi' });
     await tell(batch.user_id, `🎉 **${REWARD.goal} files added to the hub!** Thank you, ${batch.user_name || 'you'}. You now have **Mimosa in Crux until ${until}** and a contributor medal: 40 AI actions a day and unlimited downloads. It's already on: open Crux.`);

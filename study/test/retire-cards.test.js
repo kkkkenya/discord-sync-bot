@@ -6,7 +6,7 @@ useStore('legacy-study.json');
 const { data } = await import('../server/store.js');
 const { todayPlan, stats } = await import('../server/plan.js');
 const { topicMastery } = await import('../server/mastery.js');
-const { reply } = await import('../server/dm.js');
+const { reply, todayText } = await import('../server/dm.js');
 
 const TODAY = '2026-10-28';
 
@@ -51,8 +51,8 @@ test('the bot has no card commands and says so', async () => {
   assert.equal(data.cards.length, 500);
 });
 
-test('the morning DM says which units follow the KU calendar and how to stop it', async () => {
-  const text = await reply('today');
+test('the morning DM says which units follow the KU calendar and how to stop it', () => {
+  const text = todayText(TODAY); // while the calendar still has a date ahead
   assert.match(text, /3 units count down to the KU calendar/);
   assert.match(text, /TBA/);
 });

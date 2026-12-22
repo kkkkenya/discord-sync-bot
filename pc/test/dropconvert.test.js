@@ -35,16 +35,28 @@ test('a batch from Crux goes in one folder named with its unit, first file and s
 test('credits: a photo batch is one credit, a duplicate none, and the tenth sends the congratulations', async () => {
   const { markPosted } = await import('../src/uploader/fromcrux.js');
   const { state } = await import('../src/state.js');
+  const { REWARD } = await import('../../lib/rewards.js');
   const dir = join(DROP, 'From Crux', 'EMM 302 page 1 (from Amina)');
   state.fromCrux = { [dir]: { user_id: 'u1', user_name: 'Amina', files: { 'page 1.jpg': 11, 'page 2.jpg': 12, 'notes.pptx': 13 } } };
   const updates = [];
   const told = [];
   let posted = 9;
-  const deps = { update: async (t, q, row) => { updates.push([q, row.status]); if (row.status === 'posted') posted++; }, select: async () => Array(posted).fill({}), tell: async (id, text) => told.push(id) };
+  const deps = { update: async (t, q, row) => { updates.push([q, row.status]); if (row.status === 'posted') posted++; }, select: async () => Array(posted).fill({}), tell: async (id, text) => told.push(id), today: REWARD.end }; // the semester's last day: it still counts
   await markPosted(join(dir, 'EMM 302 page 1 (from Amina).pdf'), 'posted', () => {}, deps);
   assert.deepEqual(updates, [['id=eq.11', 'posted'], ['id=in.(12)', 'merged']]);
   assert.deepEqual(told, ['u1']);
   await markPosted(join(dir, 'notes.pdf'), 'duplicate', () => {}, deps);
   assert.deepEqual(updates.at(-1), ['id=in.(13)', 'duplicate']);
   assert.equal(state.fromCrux[dir], undefined);
+});
+
+test('credits: the tenth file after the semester ends is posted but earns nothing', async () => {
+  const { markPosted } = await import('../src/uploader/fromcrux.js');
+  const { state } = await import('../src/state.js');
+  const dir = join(DROP, 'From Crux', 'EMM 302 late (from Amina)');
+  state.fromCrux = { [dir]: { user_id: 'u1', user_name: 'Amina', files: { 'late.pdf': 21 } } };
+  const updates = [], told = [];
+  await markPosted(join(dir, 'late.pdf'), 'posted', () => {}, { update: async (t, q, row) => updates.push(row.status), select: async () => Array(10).fill({}), tell: async (id) => told.push(id), today: '2027-01-05' });
+  assert.deepEqual(updates, ['posted']);
+  assert.deepEqual(told, []);
 });

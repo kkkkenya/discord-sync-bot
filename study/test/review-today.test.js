@@ -19,7 +19,7 @@ const at = (daysAgo) => new Date(NOW - daysAgo * 864e5).toISOString();
 // one topic, five right answers over three weeks: green, and it fades in about two days
 const record = () => {
   const doc = emptyDoc();
-  doc.units = [{ code: 'EMM 302', title: 'Mechanics', catDate: '2026-12-20', confidence: 3 }];
+  doc.units = [{ code: 'EMM 302', title: 'Mechanics', catDate: nairobiDay(new Date(NOW + 35 * 864e5)), confidence: 3 }];
   doc.topics = [{ id: 't1', unit: 'EMM 302', name: 'Torsion' }];
   doc.subtopics = [{ id: 's1', unit: 'EMM 302', topicId: 't1', name: 'Twist angle', kind: 'method', audit: 'solid', auditAt: at(30) }];
   const ages = [21, 17, 13, 9, 5];

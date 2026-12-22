@@ -25,7 +25,7 @@ function GapsToSubtopics({ topicId, gaps, refresh }) {
   const [done, setDone] = useState([]);
   const addOne = async (gap) => {
     const { added } = await api('POST', 'subtopics', { topicId, name: gap.length > 70 ? `${gap.slice(0, 67)}…` : gap });
-    if (added[0]) await api('PATCH', `subtopics/${added[0].id}`, { audit: 'shaky' });
+    if (added?.[0]) await api('PATCH', `subtopics/${added[0].id}`, { audit: 'shaky' });
     setDone((d) => [...d, gap]);
     refresh();
   };

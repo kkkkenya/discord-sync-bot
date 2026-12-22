@@ -40,5 +40,6 @@ self.addEventListener('fetch', (e) => {
   if (url.pathname.startsWith('/assets/')) return e.respondWith(cacheFirst(e.request));
   // API reads: the network first, the last copy when offline. Downloads, sign-in and the PDF viewer's bytes are never kept.
   if (url.pathname.startsWith('/api/') && !/(^\/api\/me$|\/download$|^\/api\/files\/bytes$)/.test(url.pathname)) return e.respondWith(networkFirst(e.request));
-  if (e.request.mode === 'navigate') return e.respondWith(networkFirst(e.request, '/'));
+  // only the app's own page stands in offline: an image or other page opened by itself must not replace it
+  if (e.request.mode === 'navigate' && (url.pathname === '/' || url.pathname === '/app')) return e.respondWith(networkFirst(e.request, '/'));
 });

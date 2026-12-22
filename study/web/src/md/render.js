@@ -100,8 +100,8 @@ export function renderMarkdown(src, { streaming = false } = {}) {
   const maths = [];
   const sources = []; // the TeX as written, for a marker that lands inside a tag (a link's href, a data attribute)
   const text = String(src ?? '').replace(/\r\n?/g, '\n');
-  // keep maths out of code: split the text on fences first
-  const parts = text.split(/(^[ ]{0,3}(?:`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ ]{0,3}(?:`{3,}|~{3,})[ \t]*(?=\n|$)|$))/m);
+  // keep maths out of code: split the text on fences and inline code first
+  const parts = text.split(/(^[ ]{0,3}(?:`{3,}|~{3,})[^\n]*\n[\s\S]*?(?:\n[ ]{0,3}(?:`{3,}|~{3,})[ \t]*(?=\n|$)|$)|`[^`\n]+`)/m);
   const lifted = parts.map((p, i) => (i % 2 ? p : p.replace(MATH, (m) => {
     const display = m.startsWith('$$') || m.startsWith('\\[');
     const tex = m.startsWith('$$') ? m.slice(2, -2) : m.startsWith('\\[') || m.startsWith('\\(') ? m.slice(2, -2) : m.slice(1, -1);

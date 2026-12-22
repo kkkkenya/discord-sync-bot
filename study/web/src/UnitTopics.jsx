@@ -90,7 +90,12 @@ export default function UnitTopics(props) {
   const suggest = () => run(async () => { const r = await api('POST', 'topics/suggest', { unit }); setPicks(r.suggestions); setNoOutline(r.outline === false); if (!r.suggestions.length) notify('No new topics found in the outline or past papers.'); });
   // the class's list for this unit (shared unit library); opening the tab also shares yours if the class has none
   const [cls, setCls] = useState(null);
-  useEffect(() => { setCls(null); api('GET', `class?unit=${encodeURIComponent(unit)}`).then(setCls).catch(() => {}); }, [unit, topics.length]);
+  useEffect(() => {
+    let live = true;
+    setCls(null);
+    api('GET', `class?unit=${encodeURIComponent(unit)}`).then((x) => { if (live) setCls(x); }).catch(() => {});
+    return () => { live = false; };
+  }, [unit, topics.length]);
   const subCount = cls?.list?.topics.reduce((n, t) => n + (t.subtopics?.length || 0), 0) || 0;
   const useClass = () => run(async () => { await api('POST', 'class/use', { unit }); await refresh(); notify('Added the class list. Your changes to it stay yours.'); });
   const addTopics = (names) => run(async () => { for (const n of names) await api('POST', 'topics', { unit, name: n, status: 'red' }); setPicks(null); setName(''); await refresh(); });

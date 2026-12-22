@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { latest } from './latest.js';
 import { api } from './api.js';
 import { Icon } from './icons.jsx';
 import Sheet from './Sheet.jsx';
@@ -90,9 +91,15 @@ export default function AddToHub({ unit: first, notify, units = [] }) {
   const [papers, setPapers] = useState([]);
   const [paper, setPaper] = useState('');
   const [other, setOther] = useState({ type: 'Exam', year: '', sheet: '' });
-  const load = () => api('GET', `uploads?unit=${encodeURIComponent(unit)}`).then((r) => { setMine(r.files || []); setCredits(r.credits || null); }).catch(() => {});
+  const [ask] = useState(latest);
+  const load = () => { const now = ask(); return api('GET', `uploads?unit=${encodeURIComponent(unit)}`).then((r) => { if (now()) { setMine(r.files || []); setCredits(r.credits || null); } }).catch(() => {}); };
   useEffect(() => { load(); setPaper(''); }, [unit]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (isScheme) api('GET', `uploads/papers?unit=${encodeURIComponent(unit)}`).then((r) => setPapers(r.papers || [])).catch(() => {}); }, [isScheme, unit]);
+  useEffect(() => {
+    let live = true;
+    setPapers([]);
+    if (isScheme) api('GET', `uploads/papers?unit=${encodeURIComponent(unit)}`).then((r) => { if (live) setPapers(r.papers || []); }).catch(() => {});
+    return () => { live = false; };
+  }, [isScheme, unit]);
   const scheme = !isScheme ? null : paper === 'other' ? other : paper ? { paper } : undefined;
 
   const send = async (list) => {

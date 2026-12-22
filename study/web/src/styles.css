@@ -1,4 +1,4 @@
-/* Crux design system (docs/REDESIGN.md): matte glass over a textured wallpaper (wallpaper.css), Fraunces titles,
+/* Crux design system: matte glass over a textured wallpaper (wallpaper.css), Fraunces titles,
    Manrope text, Hub yellow for the one main button. Real blur only on the three nav surfaces; cards are matte and
    unblurred so scrolling stays cheap. Motion is CSS only and off when the system asks for reduced motion. */
 

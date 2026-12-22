@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { api } from './api.js';
+import { api, editQueued } from './api.js';
+import { tracker } from './temp-ids.js';
 import { Icon } from './icons.jsx';
 import Rich from './Rich.jsx';
 import AskPassage, { askAbout } from './AskPassage.jsx';
@@ -61,9 +62,10 @@ function PinButton({ onPin, onAsk }) {
         setAt({ range, x: Math.min(Math.max(box.left + box.width / 2, 48), window.innerWidth - 48), y: box.bottom + 8 > window.innerHeight - 60 ? box.top - 44 : box.bottom + 8 });
       }, 180);
     };
+    const hide = () => setAt(null);
     document.addEventListener('selectionchange', check);
-    window.addEventListener('scroll', () => setAt(null), { passive: true });
-    return () => { clearTimeout(t); document.removeEventListener('selectionchange', check); };
+    window.addEventListener('scroll', hide, { passive: true });
+    return () => { clearTimeout(t); document.removeEventListener('selectionchange', check); window.removeEventListener('scroll', hide); };
   }, []);
   if (!at) return null;
   const done = () => { window.getSelection()?.removeAllRanges(); setAt(null); };
@@ -128,6 +130,7 @@ export default function StickyBar({ s, unit, onProblem }) {
   const shown = useMemo(() => ordered(notes.filter((n) => !n.unit || n.unit === unit)), [notes, unit]);
 
   const save = (fn) => fn().catch((e) => onProblem(e.message));
+  const [waiting] = useState(tracker); // changes to notes still being saved
   const create = (text, from = '') => {
     const t = text.trim().slice(0, 2000);
     if (!t) return;
@@ -135,17 +138,27 @@ export default function StickyBar({ s, unit, onProblem }) {
     const temp = { id: `new-${Date.now()}`, text: t, unit: unit || null, from, order, at: new Date().toISOString() };
     setNotes((x) => [...x, temp]);
     save(async () => {
-      const made = await api('POST', 'stickies', { text: t, unit: unit || null, from, order });
-      if (!made.queued) setNotes((x) => x.map((n) => (n.id === temp.id ? made : n)));
+      const made = await api('POST', 'stickies', { id: temp.id, text: t, unit: unit || null, from, order }); // the server picks its own id
+      const meanwhile = waiting.take(temp.id);
+      if (made.queued) {
+        if (meanwhile) editQueued('stickies', temp.id, meanwhile.gone ? null : meanwhile.fields);
+        return;
+      }
+      if (meanwhile?.gone) { await api('DELETE', `stickies/${made.id}`); return; }
+      const fields = meanwhile?.fields;
+      setNotes((x) => x.map((n) => (n.id === temp.id ? { ...made, ...fields } : n)));
+      if (fields && Object.keys(fields).length) await api('PATCH', `stickies/${made.id}`, fields);
     });
   };
   const change = (n, fields) => {
     setNotes((x) => x.map((y) => (y.id === n.id ? { ...y, ...fields } : y)));
     if (!n.id.startsWith('new-')) save(() => api('PATCH', `stickies/${n.id}`, fields));
+    else if (!editQueued('stickies', n.id, fields)) waiting.change(n.id, fields);
   };
   const remove = (n) => {
     setNotes((x) => x.filter((y) => y.id !== n.id));
     if (!n.id.startsWith('new-')) save(() => api('DELETE', `stickies/${n.id}`));
+    else if (!editQueued('stickies', n.id, null)) waiting.remove(n.id);
   };
   // drop a note on another: it takes that place, between its new neighbours
   const drop = (target) => {

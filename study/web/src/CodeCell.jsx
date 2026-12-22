@@ -2,22 +2,16 @@
 // against the question's sample or the model answer. No AI and no server: the engine runs in a worker, stopped after
 // 3 seconds. SQL runs on a fresh database with the question's own tables.
 import { useRef, useState } from 'react';
+import { runWorker } from './code-run.js';
 import { compareOutputs, describe, languageOf, sampleFrom } from './code-check.js';
-import { ordered, resultText, sameResult, tablesFrom } from './sql-run.js';
+import { ordered, sameResult, tablesFrom } from './sql-run.js';
 
-const LIMIT = 3000;
 export const LANGS = { python: 'Python', sql: 'SQL', js: 'JavaScript' };
 const BLOCKED = (lib) => `This cell runs plain Python, without ${lib}. Run it on a computer with Python installed.`;
 
 // run code in a fresh worker; the language's result, or { stopped: true }
 export function runCode(code, input, lang = 'python', setup = '') {
-  return new Promise((resolve) => {
-    const w = new Worker(new URL('./py-worker.js', import.meta.url), { type: 'module' });
-    const stop = setTimeout(() => { w.terminate(); resolve({ stopped: true }); }, LIMIT + 1000); // + loading the engine
-    w.onmessage = ({ data }) => { clearTimeout(stop); w.terminate(); resolve(data.ok ? data.result : { out: '', error: { line: null, type: 'Error', message: data.error } }); };
-    w.onerror = (e) => { clearTimeout(stop); w.terminate(); resolve({ out: '', error: { line: null, type: 'Error', message: e.message || 'The code cell could not start.' } }); };
-    w.postMessage({ code, input, lang, setup });
-  });
+  return runWorker(new Worker(new URL('./py-worker.js', import.meta.url), { type: 'module' }), { code, input, lang, setup });
 }
 
 // Tab puts spaces in (four for Python and JavaScript, two for SQL)
@@ -123,5 +117,3 @@ export default function CodeCell({ question = '', reference = null, referenceLan
     </section>
   );
 }
-
-export { resultText };

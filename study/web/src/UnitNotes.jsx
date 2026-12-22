@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { latest } from './latest.js';
 import { api, prepareUnit } from './api.js';
 import AddToHub from './AddToHub.jsx';
 import OpenAt from './OpenAt.jsx';
@@ -13,8 +14,10 @@ export default function UnitNotes(props) {
   const [problem, setProblem] = useState('');
   const [mine, setMine] = useState([]);
   const [making, setMaking] = useState('');
-  const load = () => api('GET', `library?unit=${encodeURIComponent(unit)}`).then(setLib).catch((e) => setProblem(e.message));
-  const loadMine = () => api('GET', `notes?unit=${encodeURIComponent(unit)}`).then(setMine).catch(() => setMine([]));
+  const [askLib] = useState(latest);
+  const [askMine] = useState(latest);
+  const load = () => { const now = askLib(); return api('GET', `library?unit=${encodeURIComponent(unit)}`).then((x) => { if (now()) setLib(x); }).catch((e) => { if (now()) setProblem(e.message); }); };
+  const loadMine = () => { const now = askMine(); return api('GET', `notes?unit=${encodeURIComponent(unit)}`).then((x) => { if (now()) setMine(x); }).catch(() => { if (now()) setMine([]); }); };
   useEffect(() => { load(); loadMine(); }, [unit, props.s]); // eslint-disable-line react-hooks/exhaustive-deps
   const [dl, setDl] = useState(null); // { used, limit } downloads today; limit null = no limit
   useEffect(() => { api('GET', 'usage').then((u) => setDl(u.download)).catch(() => {}); }, []);

@@ -3,9 +3,7 @@ import { Icon } from './icons.jsx';
 import { MORE } from './nav-items.js';
 import { unitSlug } from './route.js';
 import Sheet from './Sheet.jsx';
-
-// signing out also drops the offline copies, as Settings does
-const forget = () => { try { caches?.keys().then((keys) => keys.forEach((k) => caches.delete(k))); } catch { /* no cache */ } };
+import { signOut } from './device.js';
 
 // "More": every place that isn't on the bottom bar, in four groups that fold. It is a Sheet (Sheet.jsx): a bottom sheet
 // on a phone, beside the rail on a wide screen. A row with an `action` (Notes) opens something instead of a page.
@@ -36,7 +34,7 @@ export default function MoreSheet({ unit, wide, page, onClose }) {
                 const to = fill(r.to);
                 return (
                   <li key={r.id}>
-                    <a className="more-row" href={to} aria-current={to === `#/${page}` ? 'page' : undefined} onClick={() => { if (to === '/auth/logout') forget(); onClose(); }}>{inner}</a>
+                    <a className="more-row" href={to} aria-current={to === `#/${page}` ? 'page' : undefined} onClick={(e) => { if (to === '/auth/logout') signOut(e); onClose(); }}>{inner}</a>
                   </li>
                 );
               })}

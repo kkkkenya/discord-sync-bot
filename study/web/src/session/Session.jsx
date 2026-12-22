@@ -9,12 +9,10 @@ import { AnsweredCard, ConcludeCard, PlanCard, ProblemCard, QuestionCard, Thinki
 import { canCarryOn, dismissedAnswer, failedLine, optimisticFor, pausedAfterCheck, pendingOf, planOf, problemOf, toolQuestionKind, viewOf } from './model.js';
 import { anyFinePointer, clearsDraft, enterSends } from './composer.js';
 import { writingLine } from './writing.js';
+import { newWait, outcome, readWait, saveWait } from './wait.js';
 
 // One tutor session, embedded in the Study screen (study/Study.jsx draws the header and the left column). Messages take the whole screen, one card at a time needs an answer, and the
 // composer sits above the keyboard. The turn is a stream (api.js); the saved record is read again when it settles.
-const WAIT_KEY = (id) => `crux-tutor-wait:${id}`;
-const readWait = (id) => { try { const w = JSON.parse(localStorage.getItem(WAIT_KEY(id))); return Array.isArray(w) ? w : []; } catch { return []; } };
-const saveWait = (id, list) => { try { if (list.length) localStorage.setItem(WAIT_KEY(id), JSON.stringify(list)); else localStorage.removeItem(WAIT_KEY(id)); } catch { /* private window */ } };
 const LIVE = 'c_live';
 const QUESTION = /^tool-(probe|quiz|explain|recall|ask_user_question)$/;
 
@@ -45,6 +43,9 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
   const [draft, setDraft] = useState('');
   const [waiting, setWaiting] = useState(() => readWait(id));
   const [planOpen, setPlanOpen] = useState(false);
+  const [retryTick, setRetryTick] = useState(0);
+  const holdRef = useRef(false); // a waiting message failed: don't send it again at once
+  const retryTimer = useRef(0);
   const body = useRef(null);
   const firstDone = useRef(false);
   const stick = useRef(true);
@@ -108,12 +109,21 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
   const failed = running ? '' : failedLine(messages);
   const plan = useMemo(() => (rec ? planOf(rec.tree, messages) : null), [rec, messages]);
 
-  const send = useCallback(async (input, { fromWait = false } = {}) => {
+  const addWaiting = useCallback((entry) => setWaiting((w) => { const n = [...w, entry]; saveWait(id, n); return n; }), [id]);
+  const holdWaiting = useCallback((kind) => {
+    holdRef.current = true;
+    clearTimeout(retryTimer.current);
+    if (kind === 'later') retryTimer.current = setTimeout(() => { holdRef.current = false; setRetryTick((n) => n + 1); }, 20000);
+  }, []);
+  useEffect(() => () => clearTimeout(retryTimer.current), []);
+
+  // resolves to what happened (wait.js outcome), or false when nothing was tried
+  const send = useCallback(async (input, { fromWait = null } = {}) => {
     if (busyRef.current) return false;
     const draftText = clearsDraft(input) ? input.text : '';
     const waitText = input.type === 'text' ? input.text : '';
     if (!navigator.onLine) {
-      if (waitText && !fromWait) { setWaiting((w) => { const n = [...w, waitText]; saveWait(id, n); return n; }); setDraft(''); return true; }
+      if (waitText && !fromWait) { addWaiting(newWait(waitText)); setDraft(''); return 'later'; }
       setErr(OFFLINE_LINE); return false;
     }
     busyRef.current = true;
@@ -122,41 +132,50 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
     if (draftText) setDraft('');
     let still = false;
     let spent = false;
+    let result = 'sent';
+    const turnId = fromWait?.turnId || crypto.randomUUID();
     try {
-      await sendTurn({ sessionId: id, turnId: crypto.randomUUID(), input, onEvent });
+      await sendTurn({ sessionId: id, turnId, input, onEvent });
     } catch (e) {
-      if (e.status === 409) { still = true; if (draftText) setDraft(draftText); }
+      result = outcome(e);
+      if (e.status === 409) { still = true; if (draftText && !fromWait) setDraft(draftText); }
       else if (e.status === 0 && e.dropped) { still = true; }
       else {
         setErr(e.status === 0 ? OFFLINE_LINE : e.message);
         if (e.status === 429) { spent = true; setLeft(0); }
-        if (draftText) { if (e.status === 0 && fromWait) { /* stays queued below */ } else setDraft(draftText); }
-        if (waitText && e.status === 0 && !fromWait) { setWaiting((w) => { const n = [...w, waitText]; saveWait(id, n); return n; }); setDraft(''); }
+        // a waiting message stays waiting unless it was refused for good; then it goes back in the box
+        if (draftText && (!fromWait || result === 'refused')) setDraft((d) => d || draftText);
+        if (waitText && e.status === 0 && !fromWait) { addWaiting(newWait(waitText, turnId)); setDraft(''); holdWaiting('later'); }
       }
     }
     busyRef.current = false;
-    if (still) { setPhase('still'); return true; }
+    if (still) { setPhase('still'); return result; }
     const v = await load();
     if (spent) setLeft(0);
     setPhase(v?.running ? 'still' : 'idle');
     onSettled?.();
-    return true;
-  }, [id, load, messages, onEvent, onSettled]);
+    return result;
+  }, [id, load, messages, onEvent, onSettled, addWaiting, holdWaiting]);
 
   // a message typed offline goes when the connection is back
   useEffect(() => {
     const go = async () => {
       const list = readWait(id);
-      if (!list.length || busyRef.current || !navigator.onLine) return;
-      const [first, ...rest] = list;
-      saveWait(id, rest); setWaiting(rest);
-      const ok = await send({ type: 'text', text: first }, { fromWait: true });
-      if (!ok || !navigator.onLine) { const back = [first, ...readWait(id)]; saveWait(id, back); setWaiting(back); }
+      if (!list.length || busyRef.current || holdRef.current || !navigator.onLine) return;
+      const [next] = list;
+      setWaiting(list.slice(1));
+      // it stays in storage until Crux has it, so closing the app now can't lose it
+      const result = await send({ type: 'text', text: next.text }, { fromWait: next });
+      const rest = readWait(id).filter((w) => w.turnId !== next.turnId);
+      const left = result === 'sent' || result === 'refused' ? rest : [next, ...rest];
+      saveWait(id, left); setWaiting(left);
+      if (result === 'later' || result === 'hold') holdWaiting(result);
     };
-    window.addEventListener('online', go);
+    const back = () => { holdRef.current = false; go(); };
+    window.addEventListener('online', back);
     if (rec && phase === 'idle') go();
-    return () => window.removeEventListener('online', go);
-  }, [id, rec, phase, send]);
+    return () => window.removeEventListener('online', back);
+  }, [id, rec, phase, send, retryTick, holdWaiting]);
 
   // the first message of a new session goes as soon as the empty record is loaded
   useEffect(() => {
@@ -264,7 +283,7 @@ export function SessionPane({ id, first, onFirstSent, filesNow = [], onInfo, onS
             );
           })}
           {waiting.map((w, i) => (
-            <div key={`w${i}`} className="sess-user sess-waiting"><span className="sess-pre">{w}</span><span className="row-sub">Waiting for a connection. <button type="button" className="btn plain" onClick={() => { const n = waiting.filter((_, k) => k !== i); saveWait(id, n); setWaiting(n); }}>Cancel</button></span></div>
+            <div key={w.turnId} className="sess-user sess-waiting"><span className="sess-pre">{w.text}</span><span className="row-sub">Waiting for a connection. <button type="button" className="btn plain" onClick={() => { const n = waiting.filter((_, k) => k !== i); saveWait(id, n); setWaiting(n); }}>Cancel</button></span></div>
           ))}
           {phase === 'sending' && !live && <p className="sess-line" role="status"><Dots /> Thinking</p>}
           {phase === 'still' && <p className="sess-line sess-still" role="status"><Dots /> Still working. This can take a minute; your answer will appear here.</p>}

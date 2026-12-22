@@ -1,4 +1,4 @@
-/* Wallpapers (generated once from the palette board; see docs/REDESIGN.md). Each sets the second colour (--a2), the
+/* Wallpapers (generated once from the palette board). Each sets the second colour (--a2), the
    page colours, a still background and up to two moving texture layers. html[data-wp] picks one: auto is Lagoon in
    light mode and Ember in dark mode. The moving layers only change transform, so the GPU slides a picture it already has.
    Dark colours: the device's setting unless html[data-theme="light"], or always with html[data-theme="dark"] (Settings,

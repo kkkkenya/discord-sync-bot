@@ -4,6 +4,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import { AiWait } from './Busy.jsx';
+import { useDialog } from './dialog.js';
 import { Icon } from './icons.jsx';
 import Rich from './Rich.jsx';
 import { AnswersLeft } from './Allowance.jsx';
@@ -30,12 +31,7 @@ export default function AskPassage({ unit, ai }) {
     window.addEventListener('crux-ask', open);
     return () => window.removeEventListener('crux-ask', open);
   }, []);
-  useEffect(() => {
-    if (!at) return undefined;
-    const esc = (e) => { if (e.key === 'Escape') setAt(null); };
-    window.addEventListener('keydown', esc);
-    return () => window.removeEventListener('keydown', esc);
-  }, [at]);
+  useDialog(input, () => setAt(null), { on: Boolean(at), trap: false });
   current.current = key;
   if (!at) return null;
 

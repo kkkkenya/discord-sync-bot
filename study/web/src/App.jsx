@@ -6,6 +6,7 @@ import { keptPages, memoryUse } from './keep.js';
 import { onSync, pull, push } from './sync.js';
 import Focus, { FocusBar } from './Focus.jsx';
 import StickyBar from './StickyBar.jsx';
+import LazyBoundary from './LazyBoundary.jsx';
 import DoneBar from './DoneBar.jsx';
 import { AnswersLeft, NoAiLeft } from './Allowance.jsx';
 
@@ -165,7 +166,9 @@ export default function App({ user }) {
   const closeFile = (id) => setFiles((fs) => { const left = fs.filter((x) => x.fileId !== id); if (!left.length) setFileOpen(false); else if (id === activeFile) setActiveFile(left[0].fileId); return left; });
   const filePage = useCallback((id, page) => setFiles((fs) => fs.map((x) => (x.fileId === id && x.page !== page ? { ...x, page } : x))), []);
   const collapseFile = useCallback(() => setFileOpen(false), []);
-  const refresh = useCallback(() => api('GET', 'state').then((x) => { setS(withLists(x)); setProblem(''); }).catch((e) => setError(e.message)), []);
+  const refresh = useCallback(() => api('GET', 'state').then((x) => { setS(withLists(x)); setError(''); setProblem(''); }).catch((e) => setError(e.message)), []);
+  // once the app is on screen a failed refresh is a banner: replacing the app would throw away what is being typed
+  useEffect(() => { if (s && error) { setProblem(error); setError(''); } }, [s, error]);
   useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => { if (s) pull(s.settings?.sync); }, [s]);
   // changes kept offline: shown as a count, sent when the connection comes back or Crux is opened again
@@ -179,6 +182,11 @@ export default function App({ user }) {
     window.addEventListener('crux-outbox', count); window.addEventListener('online', send); document.addEventListener('visibilitychange', back);
     return () => { window.removeEventListener('crux-outbox', count); window.removeEventListener('online', send); document.removeEventListener('visibilitychange', back); };
   }, [refresh]);
+  useEffect(() => { // a saved offline change that couldn't be sent, or was refused
+    const note = (e) => setProblem(e.detail);
+    window.addEventListener('crux-outbox-note', note);
+    return () => window.removeEventListener('crux-outbox-note', note);
+  }, []);
   useEffect(() => {
     const show = (e) => { setProblem(e.reason?.message || String(e.reason)); e.preventDefault(); };
     window.addEventListener('unhandledrejection', show);
@@ -214,7 +222,7 @@ export default function App({ user }) {
     return () => clearInterval(t);
   }, []);
 
-  if (error) return <main className="main bare"><p className="notice bad">{error} <button className="btn plain" onClick={() => { setError(''); refresh(); }}>Try again</button></p></main>;
+  if (!s && error) return <main className="main bare"><p className="notice bad">{error} <button className="btn plain" onClick={() => { setError(''); refresh(); }}>Try again</button></p></main>;
   if (!s) return <main className="main bare" aria-busy="true"><div className="skeleton" style={{ height: 34, width: 160 }} /><div className="skeleton" style={{ height: 180 }} /></main>;
 
   const unit = s.data.units.some((u) => u.code === unitPick) ? unitPick : s.plan[0]?.code || s.data.units[0]?.code || '';
@@ -333,9 +341,7 @@ export default function App({ user }) {
           {queued > 0 && <p className="notice" role="status"><span className="num">{queued}</span> change{queued === 1 ? '' : 's'} waiting to sync.</p>}
           {problem && problem.startsWith("Today's AI limit") && <NoAiLeft go={(section, extra) => { setProblem(''); go(section, extra); }} unit={unit} />}
           {problem && !problem.startsWith("Today's AI limit") && (
-            <p className="notice bad" role="alert">{problem}{' '}
-              {problem.startsWith("Today's AI limit") ? <button className="btn plain" onClick={() => { setProblem(''); setDeeper({ unit }); }}>Go deeper</button> : <button className="btn plain" onClick={refresh}>Try again</button>}
-            </p>
+            <p className="notice bad" role="alert">{problem}{' '}<button className="btn plain" onClick={refresh}>Try again</button></p>
           )}
           {heavy && <p className="notice" role="status">Crux is using {heavy.mb} MB of memory with {alive.current.length} pages kept open, which can slow this device down. <button type="button" className="btn plain" onClick={freeMemory}>Close the hidden pages</button></p>}
           {bare ? <Guard>{content}</Guard> : content}
@@ -344,9 +350,11 @@ export default function App({ user }) {
       {!bare && <DoneBar s={s} go={go} />}
       {!bare && <StickyBar s={s} unit={unit} onProblem={setProblem} />}
       {!bare && files.length > 0 && (
+        <LazyBoundary quiet onError={() => setProblem("Crux couldn't open the file viewer. Check your connection, then reload the page.")}>
         <Suspense fallback={null}>
           <PdfViewer tabs={files} active={activeFile} expanded={fileOpen} jump={jump} marks={s.data.marks} onActivate={activateFile} onCloseTab={closeFile} onCollapse={collapseFile} onPage={filePage} onProblem={setProblem} />
         </Suspense>
+        </LazyBoundary>
       )}
       {settingsOpen && <Settings s={s} user={user} unit={unit} notify={notify} refresh={refresh} onProblem={setProblem} onClose={() => (history.length > 1 ? history.back() : goTo(href('today')))} />}
       {toast && (

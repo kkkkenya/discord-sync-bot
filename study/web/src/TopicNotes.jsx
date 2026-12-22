@@ -15,7 +15,9 @@ export default function TopicNotes({ unit, topicId, subtopics = [], go }) {
   const [problem, setProblem] = useState('');
   useEffect(() => {
     setPath(null); setProblem('');
-    if (unit && topicId) api('GET', `learn?unit=${encodeURIComponent(unit)}&topicId=${encodeURIComponent(topicId)}`).then(setPath).catch((e) => setProblem(e.message));
+    let live = true;
+    if (unit && topicId) api('GET', `learn?unit=${encodeURIComponent(unit)}&topicId=${encodeURIComponent(topicId)}`).then((x) => { if (live) setPath(x); }).catch((e) => { if (live) setProblem(e.message); });
+    return () => { live = false; };
   }, [unit, topicId]);
   if (!topicId) return <p className="muted small">This question isn't tagged with a topic yet, so there are no notes to show. Tag the paper's questions from Insights.</p>;
   if (problem) return <p className="notice bad" role="alert">{problem}</p>;

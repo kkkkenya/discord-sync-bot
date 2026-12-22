@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import App from './App.jsx';
+import { claimDevice, signOut } from './device.js';
 
 const INVITE = 'https://discord.gg/7yUz2rXumm';
 const PLANS = 'https://discord.com/channels/1114845424004632597/1554749649280049246'; // #plans: pay, then "I've paid"
@@ -13,9 +14,16 @@ const installed = () => matchMedia('(display-mode: standalone)').matches || navi
 export default function Gate() {
   const [who, setWho] = useState('loading');
   const [user, setUser] = useState(null);
+  // another account used this device: clear what it left, and start again so none of it stays in memory
+  const signedIn = async (r) => {
+    const me = await r.json();
+    if (await claimDevice(me.id)) { location.reload(); return false; }
+    setUser(me);
+    return true;
+  };
   useEffect(() => {
     fetch('/api/me').then(async (r) => {
-      if (r.ok) setUser(await r.json());
+      if (r.ok && !(await signedIn(r))) return;
       setWho(r.ok ? 'in' : r.status === 403 ? 'no-access' : r.status === 401 ? 'out' : 'in');
     }).catch(() => setWho('in')); // offline: the app shows its own message
   }, []);
@@ -24,7 +32,7 @@ export default function Gate() {
     if (who !== 'out') return undefined;
     const look = () => {
       if (document.visibilityState !== 'visible') return;
-      fetch('/api/me').then(async (r) => { if (r.ok) { setUser(await r.json()); setWho('in'); } }).catch(() => {});
+      fetch('/api/me').then(async (r) => { if (r.ok && (await signedIn(r))) setWho('in'); }).catch(() => {});
     };
     document.addEventListener('visibilitychange', look);
     addEventListener('focus', look);
@@ -53,7 +61,7 @@ export default function Gate() {
           <p>This Discord account has no Study Hub plan yet.</p>
           <HowToJoin open />
           <p className="small">Used Crux before? Your units, notes, highlights and answers come back when your plan is active again.</p>
-          <a className="btn" href="/auth/logout">Sign in again</a>
+          <a className="btn" href="/auth/logout" onClick={signOut}>Sign in again</a>
         </>
       )}
     </main>

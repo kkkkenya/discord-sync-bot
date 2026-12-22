@@ -82,7 +82,9 @@ export default function Learn({ s, unit, go, focus }) {
   useEffect(() => { if (!topics.some((t) => t.id === topicId)) setTopicId(topics[0]?.id || ''); }, [unit, topics.length]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setPath(null); setErr('');
-    if (unit && topicId) api('GET', `learn?unit=${encodeURIComponent(unit)}&topicId=${encodeURIComponent(topicId)}`).then(setPath).catch((e) => setErr(e.message));
+    let live = true;
+    if (unit && topicId) api('GET', `learn?unit=${encodeURIComponent(unit)}&topicId=${encodeURIComponent(topicId)}`).then((x) => { if (live) setPath(x); }).catch((e) => { if (live) setErr(e.message); });
+    return () => { live = false; };
   }, [unit, topicId, s.data.paperq.length, s.data.topics.length]);
 
   const topic = topics.find((t) => t.id === topicId);

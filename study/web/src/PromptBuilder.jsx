@@ -26,19 +26,30 @@ export default function PromptBuilder({ s, unit, target }) {
   useEffect(() => { if (target) setO((x) => ({ ...x, unit: target.unit || x.unit, topicId: target.topicId || '', questionIds: target.questionId ? [target.questionId] : [], goal: target.goal || '' })); }, [target]);
   const set = (k) => (e) => setO((x) => ({ ...x, [k]: e.target.value, ...(k === 'unit' ? { topicId: '', questionIds: [], fileIds: null } : k === 'topicId' ? { questionIds: [] } : {}) }));
   const [questions, setQuestions] = useState([]);
-  useEffect(() => { api('GET', `predict?unit=${encodeURIComponent(o.unit)}`).then((p) => setQuestions(p.questions || [])).catch(() => setQuestions([])); }, [o.unit]);
+  const [questionsFailed, setQuestionsFailed] = useState(false);
+  useEffect(() => {
+    let live = true;
+    setQuestions([]); setQuestionsFailed(false);
+    api('GET', `predict?unit=${encodeURIComponent(o.unit)}`).then((p) => { if (live) setQuestions(p.questions || []); }).catch(() => { if (live) setQuestionsFailed(true); });
+    return () => { live = false; };
+  }, [o.unit]);
   const [files, setFiles] = useState([]);
-  useEffect(() => { api('GET', `pack/files?unit=${encodeURIComponent(o.unit)}`).then((x) => setFiles(x.files || [])).catch(() => setFiles([])); }, [o.unit]);
+  useEffect(() => {
+    let live = true;
+    api('GET', `pack/files?unit=${encodeURIComponent(o.unit)}`).then((x) => { if (live) setFiles(x.files || []); }).catch(() => { if (live) setFiles([]); });
+    return () => { live = false; };
+  }, [o.unit]);
   const [pack, setPack] = useState(null);
   const [problem, setProblem] = useState('');
   const [copied, setCopied] = useState(false);
   useEffect(() => {
     setProblem('');
+    let live = true;
     const t = setTimeout(() => {
       api('POST', 'pack', { unit: o.unit, topicId: o.topicId || undefined, questionIds: o.questionIds, fileIds: o.fileIds || undefined, goal: o.goal || undefined, stage: o.stage || undefined, style: o.style, focus: o.focus || undefined })
-        .then(setPack).catch((e) => setProblem(e.message));
+        .then((p) => { if (live) setPack(p); }).catch((e) => { if (live) setProblem(e.message); });
     }, 400);
-    return () => clearTimeout(t);
+    return () => { live = false; clearTimeout(t); };
   }, [o]);
 
   const topics = s.data.topics.filter((t) => t.unit === o.unit);
@@ -80,6 +91,7 @@ export default function PromptBuilder({ s, unit, target }) {
             <select value={o.stage} onChange={set('stage')}><option value="">From the unit's date{stageNow ? ` (${stageNow})` : ''}</option>{s.stages.map((st) => <option key={st.id} value={st.id}>{st.name} ({st.window})</option>)}</select>
           </label>
         </div>
+        {questionsFailed && <p className="muted small">The past-paper questions didn't load. Check your connection and open this again.</p>}
         {qs.length > 0 && (
           <details className="disclosure" open={o.questionIds.length > 0 || undefined}>
             <summary>Past-paper questions to solve <span className="muted num">({o.questionIds.length ? `${o.questionIds.length} picked` : 'optional'})</span></summary>

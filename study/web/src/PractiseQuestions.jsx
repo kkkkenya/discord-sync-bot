@@ -70,26 +70,42 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
   const [notesOpen, setNotesOpen] = useState(false);
   const [chats, setChats] = useState({}); // question id → the follow-up chat
   const work = useRef(null);
+  const asked = useRef(qid); // the question on screen now: replies for another one are dropped
+  asked.current = qid;
+  const [loading, setLoading] = useState('loading'); // 'loading' | 'ok' | why the list didn't load
+  const [retry, setRetry] = useState(0);
 
-  useEffect(() => { if (unit) api('GET', `predict?unit=${encodeURIComponent(unit)}`).then((p) => setQuestions(p.questions)).catch(() => setQuestions([])); }, [unit]);
+  useEffect(() => {
+    if (!unit) return undefined;
+    let live = true;
+    setLoading('loading');
+    api('GET', `predict?unit=${encodeURIComponent(unit)}`)
+      .then((p) => { if (live) { setQuestions(p.questions); setLoading('ok'); } })
+      .catch((e) => { if (live) setLoading(e.message); });
+    return () => { live = false; };
+  }, [unit, retry]);
   // where to start: the question a link asked for, else Today's top practise action
   const start = focus?.section === 'practice' ? focus : s.next?.find((a) => a.focus?.section === 'practice')?.focus;
-  useEffect(() => { if (start?.questionId) { if (start.unit && start.unit !== unit) setUnit(start.unit); setQid(start.questionId); } }, [start?.questionId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (start?.questionId) { if (start.unit && start.unit !== unit) setUnit(start.unit); if (start.questionId !== qid) reset(); setQid(start.questionId); } }, [start?.questionId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // a solution made earlier for this question comes back free; a new one is an AI action
   useEffect(() => {
     setSol(null); setSolOpen(false);
-    if (unit && qid) api('GET', `attempts/explain?unit=${encodeURIComponent(unit)}&questionId=${encodeURIComponent(qid)}`).then((x) => { if (!x.none) setSol(x); }).catch(() => {});
+    let live = true;
+    if (unit && qid) api('GET', `attempts/explain?unit=${encodeURIComponent(unit)}&questionId=${encodeURIComponent(qid)}`).then((x) => { if (live && !x.none) setSol(x); }).catch(() => {});
+    return () => { live = false; };
   }, [unit, qid]);
   const explain = async (fresh = false) => {
     setSolOpen(true);
     if (sol && !fresh) return;
     setSolBusy(true); setProblem('');
+    const id = qid;
     try {
-      const out = await api('POST', 'attempts/explain', { unit, questionId: qid, fresh });
+      const out = await api('POST', 'attempts/explain', { unit, questionId: id, fresh });
+      if (asked.current !== id) return;
       if (out.needAi) throw new Error(out.message);
       setSol(out);
-    } catch (e) { setProblem(e.message); setSolOpen(false); }
+    } catch (e) { if (asked.current !== id) return; setProblem(e.message); setSolOpen(false); }
     setSolBusy(false);
   };
   // Solve several: the server solves 2-4 per call (by size); keep calling until none are left
@@ -103,7 +119,7 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
         const done = new Set(r.done);
         setQuestions((qs) => qs.map((x) => (done.has(x.id) ? { ...x, explain: true } : x)));
         setManyRun((m) => ({ ...m, done: m.done + r.done.length }));
-        if (done.has(qid)) setSol(null);
+        if (done.has(asked.current)) setSol(null);
         left = r.left;
       }
       setMany(new Set());
@@ -112,7 +128,7 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
   };
   const q = questions.find((x) => x.id === qid);
   const tried = useMemo(() => new Set(s.data.attempts.map((a) => a.questionId)), [s.data.attempts]);
-  const reset = () => { setRes(null); setSteps([]); setBroke(null); setMistake({ subtopicId: '', errorType: '' }); setSaved(false); setProblem(''); setAnswer(''); setKey(''); };
+  const reset = () => { setRes(null); setSteps([]); setBroke(null); setMistake({ subtopicId: '', errorType: '' }); setSaved(false); setProblem(''); setAnswer(''); setKey(''); setBusy(false); setSolBusy(false); };
   const topics = useMemo(() => s.data.topics.filter((t) => t.unit === unit).sort((a, b) => (a.order || 0) - (b.order || 0)), [s.data.topics, unit]);
   const groups = useMemo(() => grouped(questions, topics, s.data.subtopics), [questions, topics, s.data.subtopics]);
   const order = useMemo(() => groups.flatMap((g) => g.subs.flatMap((x) => x.qs)), [groups]);
@@ -133,26 +149,43 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
   const shownQ = (x) => (show === 'new' ? !tried.has(x.id) : show === 'saved' ? Boolean(x.explain) : true)
     && (!filter.trim() || `${qname(x)} ${x.text}`.toLowerCase().includes(filter.trim().toLowerCase()));
   const subName = (id) => s.data.subtopics.find((x) => x.id === id)?.name;
-  const run = async (fn) => { setBusy(true); setProblem(''); try { await fn(); } catch (e) { setProblem(e.message); } setBusy(false); };
+  // fn gets here(): false once the student has moved to another question
+  const run = async (fn) => {
+    const id = qid;
+    const here = () => asked.current === id;
+    setBusy(true); setProblem('');
+    try { await fn(here); } catch (e) { if (here()) setProblem(e.message); }
+    if (here()) setBusy(false);
+  };
   // a right answer ends the task (the done bar); a wrong one ends when its broken step is marked
   const took = (out) => { setRes(out); setSteps(out.checkpoints || []); if (out.attempt) refresh(); if (out.verdict === 'right') finished({ change: out.change, questionId: qid, kind: 'check' }); };
   const reviewing = Boolean(start?.review) && start.questionId === qid; // opened from a Today review (E2)
-  const check = (e) => { e.preventDefault(); run(async () => took(await api('POST', 'attempts/check', { unit, questionId: qid, answer, key: key || undefined, ...(reviewing && { review: true }) }))); };
-  const photo = (file) => file && run(async () => {
+  const check = (e) => { e.preventDefault(); run(async (here) => {
+    const out = await api('POST', 'attempts/check', { unit, questionId: qid, answer, key: key || undefined, ...(reviewing && { review: true }) });
+    if (here()) took(out); else if (out.attempt) refresh();
+  }); };
+  const photo = (file) => file && run(async (here) => {
     const out = await api('POST', 'attempts/photo', { unit, questionId: qid, image: await photoData(file), key: key || undefined });
+    if (!here()) { if (out.attempt) refresh(); return; }
     if (out.needVision || out.unreadablePhoto) throw new Error(out.message || out.note);
     took(out);
     if (out.read) setAnswer(out.read.finalAnswer);
     if (out.suggest) { setBroke(out.suggest.brokeAt); setMistake({ subtopicId: out.guess?.subtopicId || '', errorType: out.suggest.errorType || out.guess?.errorType || '' }); }
   });
-  const save = () => run(async () => {
+  const save = () => run(async (here) => {
     const out = await api('POST', 'attempts/broke', { id: res.attempt.id, step: broke, subtopicId: mistake.subtopicId || null, errorType: mistake.errorType });
+    if (!here()) { await refresh(); return; }
     setSaved(true);
     await refresh();
     finished({ change: out.change, questionId: qid, kind: 'broke' });
   });
   const deeper = () => go('prompt', { unit, questionId: qid || undefined, topicId: q?.topicId, goal: 'solution' });
 
+  if (!questions.length && loading !== 'ok') {
+    return loading === 'loading'
+      ? <div className="skeleton" style={{ height: 180 }} aria-busy="true" />
+      : <p className="notice bad" role="alert">{loading} <button type="button" className="btn plain" onClick={() => setRetry((n) => n + 1)}>Try again</button></p>;
+  }
   if (!questions.length) {
     return (
       <div className="empty">
@@ -355,7 +388,7 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
       )}
       {wrong && saved && <button className="btn primary" onClick={nextQuestion}>Next question</button>}
       {q && (sol || res?.key) && (
-        <AskTutor unit={unit} qid={q.id} ai={s.ai} chat={chats[q.id]} setChat={(c) => setChats((x) => ({ ...x, [q.id]: c }))} />
+        <AskTutor key={q.id} unit={unit} qid={q.id} ai={s.ai} chat={chats[q.id]} setChat={(c) => setChats((x) => ({ ...x, [q.id]: c }))} />
       )}
       </div>
     </div>

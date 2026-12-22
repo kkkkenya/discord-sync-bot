@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
+import { clearDraft, loadDraft, saveDraft, timeLeft } from './mock-draft.js';
 import Busy from './Busy.jsx';
 import { Icon } from './icons.jsx';
 import LimitNote from './LimitNote.jsx';
@@ -19,13 +20,15 @@ export default function Mock({ s, unit, refresh, focus, go, notify }) {
   const [name, setName] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const [mock, setMock] = useState(null);       // active mock (no answers shown)
-  const [answers, setAnswers] = useState([]);
-  const [left, setLeft] = useState(null);       // ms remaining
+  const [kept] = useState(() => loadDraft(unit, s.data.mocks)); // a paper left unfinished on this device
+  const [mock, setMock] = useState(kept?.mock || null); // active mock (no answers shown)
+  const [answers, setAnswers] = useState(kept?.answers || []);
+  const [left, setLeft] = useState(() => (kept ? timeLeft(kept) : null)); // ms remaining
   const [result, setResult] = useState(null);   // submitted result
   const [selfEarned, setSelfEarned] = useState([]);
-  const startedAt = useRef(0);
-  const duration = useRef(0);
+  const startedAt = useRef(kept?.startedAt || 0);
+  const duration = useRef(kept?.duration || 0);
+  useEffect(() => { if (mock) saveDraft({ mock, answers, startedAt: startedAt.current, duration: duration.current }); }, [mock, answers]);
 
   const [predicted, setPredicted] = useState(false);
   useEffect(() => { if (!mock) { setResult(null); setError(''); setSelfEarned([]); } }, [unit]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -59,11 +62,15 @@ export default function Mock({ s, unit, refresh, focus, go, notify }) {
     setBusy(true); setError('');
     try {
       const r = await api('POST', `mocks/${mock.id}/submit`, { answers });
+      clearDraft(mock.unit);
       setMock(null); setLeft(null);
       setResult(r);
       if (r.selfMark) setSelfEarned(r.items.map(() => 0));
       refresh();
-    } catch (err) { setError(err.message); }
+    } catch (err) {
+      if (err.status === 404) clearDraft(mock.unit); // deleted elsewhere: the answers stay on screen, but don't come back
+      setError(err.message);
+    }
     setBusy(false);
   };
 

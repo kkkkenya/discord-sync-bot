@@ -23,7 +23,8 @@ export function runJs(code, input = '') {
   };
   const console_ = { log: write, info: write, warn: write, error: write, table: (x) => write(x) };
   try {
-    // the student's code sees only console, input and prompt, not the worker's own scope
+    // console, input and prompt are passed in. The rest of the worker's scope is still visible, so py-worker.js takes
+    // the network away first (code-run.js lockDown)
     new Function('console', 'input', 'prompt', `"use strict";\n${String(code || '')}`)(console_, input_, input_);
     return { out, error: null, truncated };
   } catch (e) {

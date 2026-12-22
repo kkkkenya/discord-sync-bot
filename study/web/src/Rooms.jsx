@@ -1,7 +1,7 @@
 // Study rooms on the Focus page (fixplan-f): join with a code, host a room, the public rooms, and the hosted room
 // itself (one clock run by the host, the names of the people in it). Not a call and not a screen share: everyone keeps
 // working in their own Crux, and talks on Discord or in person.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { api } from './api.js';
 import OpenAt from './OpenAt.jsx';
 import Rich from './Rich.jsx';
@@ -120,10 +120,12 @@ export function RoomsLobby({ unit, title, invite = '' }) {
 function Board({ board, me, run }) {
   const [hidden, setHidden] = useState(false);
   const [busy, setBusy] = useState(false);
+  const box = useRef(null);
   const go = (step) => { if (busy) return; setBusy(true); run(async () => { await act('board', { board: { ...board, step } }); })().finally(() => setBusy(false)); };
   useEffect(() => {
     if (!me || !board) return undefined;
     const key = (e) => {
+      if (box.current?.closest('[hidden]')) return; // pages stay loaded: the arrows belong to the one on screen
       if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
       if (e.key === 'ArrowRight' && board.step < board.steps.length) go(board.step + 1);
       if (e.key === 'ArrowLeft' && board.step > 0) go(board.step - 1);
@@ -134,7 +136,7 @@ function Board({ board, me, run }) {
   if (!board) return null;
   if (hidden && !me) return <div className="card room-row"><span className="row-main"><b>The host is presenting</b></span><button className="btn" type="button" onClick={() => setHidden(false)}>Back to the board</button></div>;
   return (
-    <section className="card stack board" aria-label="The board" aria-live="polite">
+    <section ref={box} className="card stack board" aria-label="The board" aria-live="polite">
       <div className="room-row">
         <h2 className="room-h">{board.title || 'The board'}</h2>
         {!me && <button className="btn plain" type="button" onClick={() => setHidden(true)}>Stop following</button>}

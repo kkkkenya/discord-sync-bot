@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { latest } from './latest.js';
 import OpenAt from './OpenAt.jsx';
 import Rich from './Rich.jsx';
 import { api } from './api.js';
@@ -12,10 +13,15 @@ export default function UnitPapers({ s, unit, refresh, go, notify }) {
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState({ text: '', kind: 'focus', topicIds: [], everyone: false });
   const [cls, setCls] = useState([]);
-  useEffect(() => { api('GET', `class/hints?unit=${encodeURIComponent(unit)}`).then(setCls).catch(() => {}); }, [unit]);
+  useEffect(() => {
+    let live = true;
+    api('GET', `class/hints?unit=${encodeURIComponent(unit)}`).then((x) => { if (live) setCls(x); }).catch(() => {});
+    return () => { live = false; };
+  }, [unit]);
   const [paste, setPaste] = useState({ label: '', text: '' });
   const [score, setScore] = useState({ label: '', score: '', outOf: '' });
-  const load = () => api('GET', `predict?unit=${encodeURIComponent(unit)}`).then(setP).catch((e) => setProblem(e.message));
+  const [ask] = useState(latest);
+  const load = () => { const now = ask(); return api('GET', `predict?unit=${encodeURIComponent(unit)}`).then((x) => { if (now()) setP(x); }).catch((e) => { if (now()) setProblem(e.message); }); };
   useEffect(() => { load(); }, [unit]); // eslint-disable-line react-hooks/exhaustive-deps
   const run = async (fn) => { setBusy(true); setProblem(''); try { await fn(); } catch (e) { setProblem(e.message); } setBusy(false); };
 

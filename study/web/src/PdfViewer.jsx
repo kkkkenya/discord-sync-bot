@@ -2,8 +2,11 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import * as pdfjs from 'pdfjs-dist';
 import worker from 'pdfjs-dist/build/pdf.worker.min.mjs?url';
-import { api } from './api.js';
+import { api, editQueued } from './api.js';
+import { tracker } from './temp-ids.js';
 import { Icon } from './icons.jsx';
+import { useDialog } from './dialog.js';
+import { retry } from './retry.js';
 
 // Hub PDFs inside Crux, read-only, each in a tab, opened at a page. It never downloads a whole file: pdf.js asks for
 // the byte ranges it needs through /api/files/bytes (Discord's links can't be read by the app directly), and pages
@@ -11,6 +14,7 @@ import { Icon } from './icons.jsx';
 // account as data.marks, drawn back on the page). Collapsed, the tabs wait in a dock. Loaded only when a file is opened.
 pdfjs.GlobalWorkerOptions.workerSrc = worker;
 const CHUNK = 256 * 1024;
+const waiting = tracker(); // highlights removed while still being saved
 
 async function part(url, from, to) {
   const r = await fetch(`/api/files/bytes?url=${encodeURIComponent(url)}&from=${from}&to=${to}`, { credentials: 'same-origin' });
@@ -28,7 +32,10 @@ export function loadDoc(url) {
       const first = await part(url, 0, CHUNK - 1);
       if (!isPdf(first.bytes)) return { notPdf: true };
       const transport = new pdfjs.PDFDataRangeTransport(first.total || first.bytes.length, first.bytes);
-      transport.requestDataRange = (begin, end) => part(url, begin, end - 1).then(({ bytes }) => transport.onDataRange(begin, bytes)).catch(() => {});
+      // pdf.js never asks for a range twice, so a lost one is retried here; if it stays lost the document is dropped
+      transport.requestDataRange = (begin, end) => retry(() => part(url, begin, end - 1))
+        .then(({ bytes }) => transport.onDataRange(begin, bytes))
+        .catch((e) => { dropDoc(url); window.dispatchEvent(new CustomEvent('crux-pdf-failed', { detail: { url, message: e.message } })); });
       const doc = await pdfjs.getDocument({ range: transport, rangeChunkSize: CHUNK, disableAutoFetch: true, disableStream: true }).promise;
       const p1 = (await doc.getPage(1)).getViewport({ scale: 1 });
       return { doc, ratio: p1.height / p1.width };
@@ -59,14 +66,16 @@ function Page({ doc, n, width, ratio, onSeen, marks, onMark, hit }) {
   const text = useRef(null);
   const [near, setNear] = useState(false);
   useEffect(() => {
-    const io = new IntersectionObserver(([e]) => { if (e.isIntersecting) setNear(true); }, { rootMargin: '1200px 0px' });
+    // pages far from view give their canvas back: a long book would otherwise run a phone out of memory
+    const io = new IntersectionObserver(([e]) => setNear(e.isIntersecting), { root: box.current.closest('.pdf-scroll'), rootMargin: '1200px 0px' });
     // the page you're on is the one across the middle of the viewer: a page taller than the window is never half in view
     const seen = new IntersectionObserver(([e]) => { if (e.isIntersecting) onSeen(n); }, { root: box.current.closest('.pdf-scroll'), rootMargin: '-50% 0px -50% 0px', threshold: 0 });
     io.observe(box.current); seen.observe(box.current);
     return () => { io.disconnect(); seen.disconnect(); };
   }, [n, onSeen]);
   useEffect(() => {
-    if (!near || !width) return undefined;
+    if (!near) { if (canvas.current.width) { canvas.current.width = 0; canvas.current.height = 0; text.current.replaceChildren(); } return undefined; }
+    if (!width) return undefined;
     let task;
     let layer;
     let gone = false;
@@ -128,7 +137,14 @@ function Reader({ tab, onPage, marks, setMarks, onProblem }) {
   const [find, setFind] = useState('');
   const [found, setFound] = useState(null); // { q, page } | { q, none: true } | { q, looking: page }
   const findBox = useRef(null);
+  const [attempt, setAttempt] = useState(0);
 
+  useEffect(() => {
+    const failed = (e) => { if (e.detail.url !== tab.url) return; setDoc(null); setProblem("Couldn't load the rest of this file. Check your connection."); };
+    window.addEventListener('crux-pdf-failed', failed);
+    return () => window.removeEventListener('crux-pdf-failed', failed);
+  }, [tab.url]);
+  const again = () => { dropDoc(tab.url); setProblem(''); jumped.current = false; setAttempt((n) => n + 1); };
   useEffect(() => {
     let gone = false;
     loadDoc(tab.url).then((r) => {
@@ -136,7 +152,7 @@ function Reader({ tab, onPage, marks, setMarks, onProblem }) {
       if (r.notPdf) setNotPdf(true); else { setRatio(r.ratio); setDoc(r.doc); }
     }).catch((e) => { if (!gone) setProblem(e.message); });
     return () => { gone = true; };
-  }, [tab.url]);
+  }, [tab.url, attempt]);
   useEffect(() => {
     const size = () => setFit(Math.min(scroller.current?.clientWidth || 800, 900) - 16);
     size();
@@ -182,7 +198,10 @@ function Reader({ tab, onPage, marks, setMarks, onProblem }) {
       setMarks((ms) => [...ms, draft]);
       try {
         const made = await api('POST', 'marks', draft);
-        if (!made.queued) setMarks((ms) => ms.map((x) => (x.id === draft.id ? made : x)));
+        const meanwhile = waiting.take(draft.id);
+        if (made.queued) { if (meanwhile) editQueued('marks', draft.id, null); }
+        else if (meanwhile) await api('DELETE', `marks/${made.id}`);
+        else setMarks((ms) => ms.map((x) => (x.id === draft.id ? made : x)));
       } catch (err) { onProblem(err.message); }
     };
     window.addEventListener('crux-highlight', mark);
@@ -192,6 +211,7 @@ function Reader({ tab, onPage, marks, setMarks, onProblem }) {
     setMarks((ms) => ms.filter((x) => x.id !== m.id));
     setOpen(null);
     if (!m.id.startsWith('new-')) api('DELETE', `marks/${m.id}`).catch((e) => onProblem(e.message));
+    else if (!editQueued('marks', m.id, null)) waiting.remove(m.id);
   };
   const pinMark = (m) => {
     window.dispatchEvent(new CustomEvent('crux-pin', { detail: { text: m.text, from: `${short(tab.name)} · p. ${m.page}` } }));
@@ -220,7 +240,7 @@ function Reader({ tab, onPage, marks, setMarks, onProblem }) {
         </div>
       )}
       <div className="pdf-scroll" ref={scroller} onScroll={() => setOpen(null)}>
-        {problem && <p className="notice bad" role="alert">{problem}</p>}
+        {problem && <p className="notice bad" role="alert">{problem} <button type="button" className="btn plain" onClick={again}>Try again</button></p>}
         {notPdf && <p className="notice">This file isn't a PDF, so Crux can't show it here. Open it in Discord instead.</p>}
         {!doc && !problem && !notPdf && <div className="pdf-loading"><div className="skeleton" style={{ height: 420, width: Math.min(fit || 600, 600) }} /><p className="small">Opening{tab.page ? ` at page ${tab.page}` : ''}…</p></div>}
         {doc && Array.from({ length: doc.numPages }, (_, i) => (
@@ -304,11 +324,11 @@ export default function PdfViewer({ tabs, active, expanded, jump, marks: saved, 
   useEffect(() => { setMarks(saved); }, [saved]);
   useEffect(() => {
     if (!expanded) return undefined;
-    const esc = (e) => { if (e.key === 'Escape') onCollapse(); };
-    document.addEventListener('keydown', esc);
     document.body.classList.add('pdf-open');
-    return () => { document.removeEventListener('keydown', esc); document.body.classList.remove('pdf-open'); };
-  }, [expanded, onCollapse]);
+    return () => document.body.classList.remove('pdf-open');
+  }, [expanded]);
+  const view = useRef(null);
+  useDialog(view, onCollapse, { on: expanded });
   // the notes bar's slot for the mini reader exists once the page has drawn: look again after each change
   const [, setDrawn] = useState(0);
   useEffect(() => { setDrawn((n) => n + 1); }, [expanded, tabs.length]);
@@ -337,7 +357,7 @@ export default function PdfViewer({ tabs, active, expanded, jump, marks: saved, 
     );
   }
   return (
-    <div className="pdfview" role="dialog" aria-modal="true" aria-label={short(tab.name)} data-file-id={tab.fileId}>
+    <div ref={view} className="pdfview" role="dialog" aria-modal="true" aria-label={short(tab.name)} data-file-id={tab.fileId}>
       <header className="pdf-bar glass">
         <button type="button" className="iconbtn" aria-label="Collapse the viewer" title="Collapse (Esc)" onClick={onCollapse}><Icon name="down" /></button>
         {strip}

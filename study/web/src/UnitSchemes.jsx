@@ -15,7 +15,9 @@ export default function UnitSchemes({ unit, notify }) {
   const [asking, setAsking] = useState('');
   useEffect(() => {
     setList(null); setProblem('');
-    api('GET', `schemes?unit=${encodeURIComponent(unit)}`).then(setList).catch((e) => setProblem(e.message));
+    let live = true;
+    api('GET', `schemes?unit=${encodeURIComponent(unit)}`).then((x) => { if (live) setList(x); }).catch((e) => { if (live) setProblem(e.message); });
+    return () => { live = false; };
   }, [unit]);
   const ask = async (p) => {
     setAsking(p.id); setProblem('');

@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useDialog } from './dialog.js';
 import { api } from './api.js';
+import { signOut } from './device.js';
 import { Icon } from './icons.jsx';
 import AboutYou from './AboutYou.jsx';
 import ImportNotes from './ImportNotes.jsx';
@@ -11,14 +13,12 @@ import PlanStars, { planName } from './PlanStars.jsx';
 
 // Settings: a full-screen sheet on phones, a side panel from 768px. Esc or the scrim closes it.
 export default function Settings({ s, user, unit, refresh, notify, onClose, onProblem }) {
+  const box = useRef(null);
+  useDialog(box, onClose);
   useEffect(() => {
-    const esc = (e) => { if (e.key === 'Escape') onClose(); };
-    document.addEventListener('keydown', esc);
     document.body.style.overflow = 'hidden';
-    return () => { document.removeEventListener('keydown', esc); document.body.style.overflow = ''; };
-  }, [onClose]);
-  // the offline copy of your data stays on this device until you sign out
-  const forget = () => { try { caches?.keys().then((keys) => keys.forEach((k) => caches.delete(k))); } catch { /* no cache */ } };
+    return () => { document.body.style.overflow = ''; };
+  }, []);
   const exportData = () => api('GET', 'export').then((out) => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: 'application/json' }));
     Object.assign(document.createElement('a'), { href: url, download: `crux-${s.today}.json` }).click();
@@ -50,7 +50,7 @@ export default function Settings({ s, user, unit, refresh, notify, onClose, onPr
   return (
     <>
       <div className="scrim" onClick={onClose} />
-      <div className="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+      <div ref={box} className="sheet" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div className="sheet-head">
           <h1 id="settings-title">Settings</h1>
           <button className="iconbtn" onClick={onClose} aria-label="Close settings" autoFocus><Icon name="close" /></button>
@@ -123,7 +123,7 @@ export default function Settings({ s, user, unit, refresh, notify, onClose, onPr
           <div className="actions start">
             <button className="btn" onClick={exportData}>Export my data</button>
             <label className="btn">Bring data back<input type="file" accept=".json,application/json" className="visually-hidden" onChange={(e) => { importData(e.target.files[0]); e.target.value = ''; }} /></label>
-            <a className="btn" href="/auth/logout" onClick={forget}>Sign out</a>
+            <a className="btn" href="/auth/logout" onClick={signOut}>Sign out</a>
           </div>
           <p className="row-sub">Your work is saved in your account. If your trial or membership ends it's kept, and it's all there when you're back.</p>
         </div>

@@ -1,13 +1,13 @@
-import { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import LazyBoundary from '../LazyBoundary.jsx';
 import { href } from '../route.js';
 import { Icon } from '../icons.jsx';
 import { photoData } from '../media.js';
 import Sheet from '../Sheet.jsx';
-import { SessionPane } from '../session/Session.jsx';
 import { anyFinePointer, enterSends } from '../session/composer.js';
 import { createSession, deleteSession, listSessions, renameSession, tutorCall } from '../session/api.js';
 import { nextPlanStep } from '../StudyPlan.jsx';
-import { kindOf, readFile } from './add-files.js';
+import { ACCEPT, kindOf, readFile } from './add-files.js';
 import { pickHint } from './hints.js';
 import { sortList, MAX_HUB_PICK } from './files.js';
 import HubPicker from './HubPicker.jsx';
@@ -21,6 +21,9 @@ import { api } from '../api.js';
 // Wide screens: the rail, a glass panel of sessions, and the conversation column with the study dock. Phones: the
 // usual top bar plus a Sessions button that opens the list as a sheet. No session exists until the first message;
 // then the same screen shows the conversation (session/Session.jsx).
+// the session view (maths, Markdown, figures) is most of the app's code: it loads when this screen does, not at start
+const loadSession = () => import('../session/Session.jsx').then((m) => ({ default: m.SessionPane }));
+const SessionPane = lazy(loadSession);
 const MAX_SOURCES = 16;
 const SORTS = [
   { id: 'new', label: 'Newest', by: 'date', dir: 'desc' },
@@ -204,6 +207,7 @@ function Chip({ item, onRemove }) {
 }
 
 export default function Study({ s, unit, id, go }) {
+  useEffect(() => { if (navigator.onLine) loadSession().catch(() => {}); }, []); // fetched early, and then there offline
   const units = s.data.units;
   const holder = useRef(null);
   const root = useRef(null);
@@ -383,7 +387,7 @@ export default function Study({ s, unit, id, go }) {
                   <h1 title={title}>{title}</h1>
                   {info.left != null && <span className="chip sess-left" role="status" aria-live="polite" data-zero={info.left === 0 || undefined}><span className="num">{info.left}</span> left today</span>}
                 </header>
-                <SessionPane key={id} id={id} first={first} onFirstSent={onFirstSent} filesNow={attached?.id === id ? attached.names : []} onInfo={setInfo} onSettled={reload} />
+                <LazyBoundary key={id}><Suspense fallback={<div className="sess-body" aria-busy="true"><div className="sess-col"><div className="skeleton" style={{ height: 24, width: '70%' }} /><div className="skeleton" style={{ height: 120 }} /></div></div>}><SessionPane key={id} id={id} first={first} onFirstSent={onFirstSent} filesNow={attached?.id === id ? attached.names : []} onInfo={setInfo} onSettled={reload} /></Suspense></LazyBoundary>
               </>
             ) : (
               <>
@@ -458,7 +462,7 @@ export default function Study({ s, unit, id, go }) {
                     <button type="submit" className="btn primary st-send" disabled={busy || reading || !draft.trim()} aria-label="Send">{busy ? '…' : <Icon name="send" />}</button>
                   </form>
                   <input ref={photoIn} type="file" accept="image/*" capture="environment" className="visually-hidden" tabIndex={-1} aria-label="Take a photo" onChange={take} />
-                  <input ref={fileIn} type="file" multiple accept=".pdf,.docx,.txt,.md,image/*" className="visually-hidden" tabIndex={-1} aria-label="Upload files" onChange={take} />
+                  <input ref={fileIn} type="file" multiple accept={ACCEPT} className="visually-hidden" tabIndex={-1} aria-label="Upload files" onChange={take} />
                 </footer>
               </>
             )}

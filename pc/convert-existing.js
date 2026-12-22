@@ -14,7 +14,7 @@ config({ path: new URL('./.env', import.meta.url), quiet: true });
 const { api, sleep } = await import('../lib/discord.js');
 const { db } = await import('../lib/db.js');
 const { GUILD_ID } = await import('../lib/config.js');
-const { IMAGE, OFFICE, makePdf, naturally } = await import('./src/convert.js');
+const { IMAGE, OFFICE, makePdf, matchAttachments, naturally } = await import('./src/convert.js');
 
 const GO = process.argv.includes('--go');
 const LIMIT = Number(process.argv[process.argv.indexOf('--limit') + 1]) || Infinity;
@@ -57,8 +57,9 @@ try {
       // a file forwarded into the post sits in the forward's snapshot, not on the message itself
       const atts = msg.attachments?.length ? msg.attachments : msg.message_snapshots?.[0]?.message?.attachments || [];
       const paths = [];
-      for (const f of job.files) {
-        const att = atts.find((a) => a.filename === f.name || a.filename === f.name.replace(/ /g, '_')) || atts.find((a) => a.size === f.size);
+      const matched = matchAttachments(job.files, atts);
+      for (const [i, f] of job.files.entries()) {
+        const att = matched[i];
         if (!att) continue;
         const p = join(work, `${paths.length}-${basename(f.name)}`);
         writeFileSync(p, Buffer.from(await (await fetch(att.url)).arrayBuffer()));

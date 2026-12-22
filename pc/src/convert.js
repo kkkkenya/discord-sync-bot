@@ -18,6 +18,23 @@ const MARGIN = 18;
 // "page 10.jpg" after "page 9.jpg": names compared with their numbers as numbers
 export const naturally = (a, b) => basename(a).localeCompare(basename(b), undefined, { numeric: true, sensitivity: 'base' });
 
+// The Discord attachment for each recorded file, in the same order. Phones name every photo image.jpg, so name and
+// size together are tried first, then either alone, and an attachment is never used twice.
+export function matchAttachments(files, atts) {
+  const left = [...atts];
+  const out = files.map(() => undefined);
+  const sameName = (f, a) => a.filename === f.name || a.filename === f.name.replace(/ /g, '_');
+  const sameSize = (f, a) => a.size === f.size;
+  for (const fits of [(f, a) => sameName(f, a) && sameSize(f, a), sameName, sameSize]) {
+    files.forEach((f, i) => {
+      if (out[i]) return;
+      const at = left.findIndex((a) => fits(f, a));
+      if (at >= 0) [out[i]] = left.splice(at, 1);
+    });
+  }
+  return out;
+}
+
 // Office → PDF, by asking PowerPoint or Word to save a copy (they stay hidden). Resolves the PDF's path.
 export function officeToPdf(input, outDir, run = execFile) {
   const out = join(outDir, `${basename(input, extname(input))}.pdf`);

@@ -65,6 +65,8 @@ const MARK = (n) => `${n}`;
 
 // Markdown with raw HTML turned into text and only safe links
 const CALLOUT = /^\s*\[!(NOTE|TIP|IMPORTANT|WARNING|CAUTION)\](?:[ \t]*\n|[ \t]*$)/i;
+// A picture's address can carry the student's data out, and drawing loads it at once (same rule in the Harness, md-blocks.tsx).
+const MERMAID_LOADS = /<\s*(img|image)\b|\bimg["']?\s*:|!\[[^\]]*\]\(|url\s*\(|@import|themeCSS/i;
 const md = new Marked({ gfm: true, breaks: false });
 md.use({
   renderer: {
@@ -89,6 +91,7 @@ md.use({
       const l = (lang || '').trim().split(/\s+/)[0].toLowerCase();
       const closed = /(^|\n)[ ]{0,3}(`{3,}|~{3,})[ \t]*$/.test(raw.replace(/\n+$/, '')) && raw.trim().split('\n').length > 1;
       const live = md.streaming && !closed; // still being written: plain code
+      if (!live && l === 'mermaid' && MERMAID_LOADS.test(text)) return `<p class="md-note">Diagram not drawn: it would load a picture from outside Crux. Here is its text.</p>${codeBlock(text)}`;
       if (!live && l === 'mermaid') return `<div class="md-mermaid" data-src="${esc(text)}">${codeBlock(text)}</div>`;
       if (!live && l === 'fbd') return fbdFigure(text);
       return codeBlock(text, l);

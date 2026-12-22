@@ -36,7 +36,7 @@ whatsapp/data/
 study/tools/scope-baseline.json
 
 # Local only, never public (owner, 2026-12-05): plans and notes, other people's photos and videos, tool settings
-units/
+/units/
 New folder/
 ops/old-startup/
 .claude/

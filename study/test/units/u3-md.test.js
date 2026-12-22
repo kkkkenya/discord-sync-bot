@@ -24,6 +24,15 @@ test('ASCII art keeps every newline and space', () => {
   assert.match(html, /<button[^>]*class="md-copy"/);
 });
 
+test('a Mermaid block that would load a picture is shown as text, not drawn', () => {
+  for (const src of ['graph TD\n a["<img src=https://x.test/?d=notes>"]', 'graph TD\n a@{ img: "https://x.test/p.png" }', 'graph TD\n a["![x](https://x.test/p.png)"]', 'graph TD\n a-->b\n style a fill:url(https://x.test/p)']) {
+    const html = renderMarkdown(fence('mermaid', src));
+    assert.ok(!html.includes('md-mermaid'), src);
+    assert.match(html, /would load a picture/);
+    assert.ok(!/<img/i.test(html));
+  }
+});
+
 test('a Mermaid block is handed to the drawer, not shown as text lines', () => {
   const src = 'flowchart LR\n  A[Cut at x] --> B[Left part]\n  B --> C[Sum of forces]';
   const html = renderMarkdown(fence('mermaid', src));

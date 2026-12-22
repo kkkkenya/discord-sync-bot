@@ -12,6 +12,9 @@ import makeWASocket, { Browsers, fetchLatestWaWebVersion, useMultiFileAuthState 
 import pino from 'pino';
 import { findChat, phoneJid } from './target.js';
 import { claim, holderPid } from '../../lib/one-copy.js';
+import { quiet } from './quiet.js';
+
+quiet();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, '..', 'data');

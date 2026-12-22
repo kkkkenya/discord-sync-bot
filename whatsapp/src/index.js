@@ -23,6 +23,9 @@ import qrcode from 'qrcode-terminal';
 import { destDir, fileName, freePath, parsePick, todo, wanted } from './plan.js';
 import { startRep } from './rep-run.js';
 import { claim, holderPid } from '../../lib/one-copy.js';
+import { quiet } from './quiet.js';
+
+quiet();
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const DATA = join(HERE, '..', 'data');

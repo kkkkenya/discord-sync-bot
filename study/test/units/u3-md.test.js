@@ -24,6 +24,13 @@ test('ASCII art keeps every newline and space', () => {
   assert.match(html, /<button[^>]*class="md-copy"/);
 });
 
+test('a right size with the other sign asks to check the direction', () => {
+  const joint = (AB) => renderMarkdown(fence('fbd', `{"kind":"joint","members":[{"label":"AB","angle":225},{"label":"AC","angle":315}],"loads":[{"value":10,"angle":270}],"claimed":{"AB":${AB}}}`));
+  assert.match(joint(7.07), /Check the direction: AB is stated as 7\.07, Crux gets -7\.071/);
+  assert.match(joint(9), /The text and the solver disagree: AB is stated as 9/);
+  assert.ok(!joint(-7.07).includes('md-fbd-miss'));
+});
+
 test('a Mermaid block that would load a picture is shown as text, not drawn', () => {
   for (const src of ['graph TD\n a["<img src=https://x.test/?d=notes>"]', 'graph TD\n a@{ img: "https://x.test/p.png" }', 'graph TD\n a["![x](https://x.test/p.png)"]', 'graph TD\n a-->b\n style a fill:url(https://x.test/p)']) {
     const html = renderMarkdown(fence('mermaid', src));

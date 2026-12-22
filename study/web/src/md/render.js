@@ -9,7 +9,7 @@
 // Renderer choice: marked plus our own blocks (streamdown needs Tailwind-styled parts; see fixplan-j 3.9).
 import katex from 'katex';
 import { Marked } from 'marked';
-import { analyze, applyControls, controlsFor, parseFbd } from '../../../tutor/src/lib/mechanics/index.ts';
+import { analyze, applyControls, compareClaimed, controlsFor, parseFbd } from '../../../tutor/src/lib/mechanics/index.ts';
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
@@ -28,7 +28,7 @@ export function showFbd(spec, values = {}, prefix = `fbd${hash(spec)}`) {
     const a = analyze({ spec: applyControls(r.parsed.spec, values), claimed: r.parsed.claimed }, THEME, prefix, !moved);
     const label = `Figure of a ${r.parsed.spec.kind}. ${[...a.solution.lines, a.solution.breaking].filter(Boolean).join('. ')}`;
     const svg = a.figure.svg.replace(/^<svg /, `<svg aria-label="${esc(label)}" `);
-    return { ok: true, svg, viewBox: a.figure.viewBox, controls, lines: a.solution.lines, breaking: a.solution.breaking || '', warnings: a.solution.warnings, mismatches: a.mismatches };
+    return { ok: true, svg, viewBox: a.figure.viewBox, controls, lines: a.solution.lines, breaking: a.solution.breaking || '', warnings: a.solution.warnings, mismatches: a.mismatches, signOnly: a.mismatches.every((m) => compareClaimed({ [m.key]: -m.claimed }, a.solution).length === 0) };
   } catch (e) {
     return { ok: false, error: `${r.parsed.spec.kind}: ${e instanceof Error ? e.message : String(e)}` };
   }
@@ -39,7 +39,7 @@ export function fbdCaption(f, moved = false) {
   const check = `<p class="md-fbd-check"><b>Crux check:</b> ${esc([...f.lines, f.breaking].filter(Boolean).join(' · '))}${moved ? ' <button type="button" class="md-fbd-reset">Reset</button>' : ''}</p>`;
   const warn = f.warnings.map((w) => `<p class="md-fbd-note">${esc(w)}</p>`).join('');
   const miss = f.mismatches.length
-    ? `<p class="md-fbd-miss" role="note">The text and the solver disagree: ${esc(f.mismatches.map((m) => `${m.key} is stated as ${m.claimed}, Crux gets ${Number(m.solved.toPrecision(4))}`).join('; '))}.</p>`
+    ? `<p class="md-fbd-miss" role="note">${f.signOnly ? 'Check the direction' : 'The text and the solver disagree'}: ${esc(f.mismatches.map((m) => `${m.key} is stated as ${m.claimed}, Crux gets ${Number(m.solved.toPrecision(4))}`).join('; '))}.</p>`
     : '';
   return check + warn + miss;
 }

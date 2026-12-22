@@ -6,6 +6,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
+import { isLocalHost } from '../dashboard/util.js';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
 const LH = 'C:/Users/grego/Downloads/Projects & Dev/LearnHarness/learnharness';
@@ -13,8 +14,6 @@ const LH = 'C:/Users/grego/Downloads/Projects & Dev/LearnHarness/learnharness';
 const HUB = (() => { try { return parseEnv(readFileSync(join(ROOT, 'pc/.env'), 'utf8')).DUMPER_DIR || 'G:/My Drive/Hub Dumper'; } catch { return 'G:/My Drive/Hub Dumper'; } })();
 const SKIP = new Set(['From Crux', 'WhatsApp']);
 const PORT = Number(process.env.PORT) || 4700;
-
-try { process.loadEnvFile(join(ROOT, 'study/.env')); } catch { /* Supabase panel stays empty */ }
 
 function walk(dir, top = true) {
   if (!existsSync(dir)) return [];
@@ -102,9 +101,19 @@ document.getElementById('repos').innerHTML=d.builders.repos.map(r=>'<div><b>'+es
 tick();setInterval(tick,15000);
 </script></html>`;
 
-createServer(async (req, res) => {
+const panels = async () => ({ uploads: uploads(), supabase: await supabase().catch((e) => ({ note: e.message })), builders: builders() });
+
+export async function handler(req, res, { port = PORT, data = panels } = {}) {
+  // by this computer's own name only, so a page that points its domain at 127.0.0.1 can't read the figures
+  if (!isLocalHost(req.headers.host, port)) return res.writeHead(403).end('Local only.');
   if (req.url === '/api') {
-    const body = { uploads: uploads(), supabase: await supabase().catch((e) => ({ note: e.message })), builders: builders() };
+    let body;
+    try { body = await data(); } catch (e) { return res.writeHead(500).end(e.message); } // Drive away, a locked file
     res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' }).end(JSON.stringify(body));
   } else res.writeHead(200, { 'Content-Type': 'text/html' }).end(PAGE);
-}).listen(PORT, '127.0.0.1', () => console.log(`Crux metrics: http://localhost:${PORT}`));
+}
+
+if (import.meta.main) {
+  try { process.loadEnvFile(join(ROOT, 'study/.env')); } catch { /* Supabase panel stays empty */ }
+  createServer((req, res) => handler(req, res)).listen(PORT, '127.0.0.1', () => console.log(`Crux metrics: http://localhost:${PORT}`));
+}

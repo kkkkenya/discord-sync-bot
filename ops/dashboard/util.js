@@ -1,5 +1,6 @@
 // Pure helpers for the local dashboard (tested in ops/test/dashboard.test.js).
 import fs from 'node:fs';
+import path from 'node:path';
 
 /** Payment claims in #payments that nobody has approved or rejected yet, newest first. */
 export function pendingPayments(messages, guildId, channelId) {
@@ -28,6 +29,28 @@ export function tail(file, n) {
   fs.closeSync(fd);
   return buf.toString('utf8').split(/\r?\n/).filter(Boolean).slice(-n);
 }
+
+/** Leaves a restart request for the supervisor. True when it took it; false (request withdrawn) when nobody did. */
+export async function askRestart(file, waitMs = 5000) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, '');
+  for (const until = Date.now() + waitMs; Date.now() < until;) {
+    await new Promise((ok) => setTimeout(ok, 50));
+    if (!fs.existsSync(file)) return true;
+  }
+  try { fs.unlinkSync(file); } catch { return true; } // taken just now
+  return false;
+}
+
+/** A Discord id, as it goes into an API path. */
+export const isId = (s) => typeof s === 'string' && /^\d{5,25}$/.test(s);
+
+/** A request handler that can't end the process: anything it throws becomes a 500. */
+export const safely = (handler) => (req, res) => Promise.resolve().then(() => handler(req, res)).catch((e) => {
+  console.error(`request failed: ${e.message}`);
+  if (!res.headersSent) res.writeHead(500);
+  res.end();
+});
 
 /** The Host header names this computer and the dashboard's port. */
 export function isLocalHost(host, port) {

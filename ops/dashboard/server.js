@@ -21,7 +21,7 @@ const { api } = await import('../../lib/discord.js');
 const { GUILD_ID, ROLES, CHANNELS } = await import('../../lib/config.js');
 const { PLAN_NAMES } = await import('../../lib/plan-names.js');
 const announce = await import('../../pc/announce/stage.js');
-const { pendingPayments, tail, isLocalHost } = await import('./util.js');
+const { pendingPayments, tail, isLocalHost, askRestart, isId, safely } = await import('./util.js');
 const extra = await import('./extra.js');
 
 const PORT = Number(process.env.DASH_PORT) || 4180;
@@ -78,7 +78,10 @@ async function restartBots() {
   const supervisor = procs.find((p) => /ops[\\/]supervise\.js/.test(p.CommandLine || ''));
   if (!supervisor) throw bad('The supervisor is not running. Start it with: powershell -File ops\\install-task.ps1', 409);
   const children = procs.filter((p) => p.ParentProcessId === supervisor.ProcessId && !/dashboard/.test(p.CommandLine || ''));
-  for (const c of children) { try { process.kill(c.ProcessId); } catch { /* already gone */ } }
+  // asked nicely first (they finish their writes); a supervisor from before that existed: end the processes
+  if (!await askRestart(path.join(ROOT, 'ops', 'data', 'restart-request'))) {
+    for (const c of children) { try { process.kill(c.ProcessId); } catch { /* already gone */ } }
+  }
   return { restarted: children.length };
 }
 
@@ -154,20 +157,23 @@ const routes = {
   'PATCH /api/role': async (q, b) => {
     const name = String(b.name || '').trim();
     if (!name || name.length > 100) throw bad('A role name of 1 to 100 characters.');
-    await api('PATCH', `/guilds/${GUILD_ID}/roles/${encodeURIComponent(q.get('id'))}`, { name });
+    if (!isId(q.get('id'))) throw bad('Pick a role.');
+    await api('PATCH', `/guilds/${GUILD_ID}/roles/${q.get('id')}`, { name });
     return { ok: true };
   },
   'PATCH /api/channel': async (q, b) => {
     const name = String(b.name || '').trim().toLowerCase().replace(/\s+/g, '-');
     if (!/^[\p{L}\p{N}_-]{1,100}$/u.test(name)) throw bad('Channel names use letters, numbers, dashes and underscores.');
-    await api('PATCH', `/channels/${encodeURIComponent(q.get('id'))}`, { name });
+    if (!isId(q.get('id'))) throw bad('Pick a channel.');
+    await api('PATCH', `/channels/${q.get('id')}`, { name });
     return { ok: true, name };
   },
   'POST /api/post-many': (q, b) => postMany(b),
   'POST /api/post': async (q, b) => {
     const content = String(b.content || '').trim();
     if (!content || content.length > 2000) throw bad('A message of 1 to 2000 characters.');
-    const m = await api('POST', `/channels/${encodeURIComponent(String(b.channelId))}/messages`, { content, allowed_mentions: { parse: b.mentions ? ['roles', 'users'] : [] } });
+    if (!isId(b.channelId)) throw bad('Pick a channel.');
+    const m = await api('POST', `/channels/${b.channelId}/messages`, { content, allowed_mentions: { parse: b.mentions ? ['roles', 'users'] : [] } });
     return { ok: true, link: `https://discord.com/channels/${GUILD_ID}/${b.channelId}/${m.id}` };
   },
   'POST /api/register': () => registerCommands(),
@@ -187,7 +193,7 @@ const send = (res, status, body, type = 'application/json') => {
 };
 const keyOk = (given) => typeof given === 'string' && given.length === KEY.length && timingSafeEqual(Buffer.from(given), Buffer.from(KEY));
 
-const server = http.createServer(async (req, res) => {
+const server = http.createServer(safely(async (req, res) => {
   // Only this computer, by its own name: blocks DNS-rebinding pages that point a domain at 127.0.0.1.
   if (!isLocalHost(req.headers.host, PORT)) return send(res, 403, { error: 'Local only.' });
   const url = new URL(req.url, `http://${req.headers.host}`);
@@ -207,6 +213,12 @@ const server = http.createServer(async (req, res) => {
   }
   try { send(res, 200, await route(url.searchParams, body)); }
   catch (e) { send(res, e.status || 500, { error: String(e.message).replace(/Bot [\w.-]+/g, 'Bot …').slice(0, 300) }); }
+}));
+server.on('error', (e) => {
+  console.error(e.code === 'EADDRINUSE' ? `The dashboard is already running (port ${PORT} is in use).` : `Dashboard: ${e.message}`);
+  // under the supervisor, wait quietly rather than restart over and over beside the copy started by hand
+  if (process.env.SUPERVISED && e.code === 'EADDRINUSE') setTimeout(() => process.exit(1), 10 * 60e3);
+  else process.exit(1);
 });
 
 server.listen(PORT, '127.0.0.1', () => {

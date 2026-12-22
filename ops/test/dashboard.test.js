@@ -73,3 +73,13 @@ test('todaysStage: a chosen role in one go', async () => {
   const r = todaysStage(members, new Set(), { sent: {}, closed: {}, stages: [] }, 1, { roles: ['A'] });
   assert.deepEqual(r.today.map((x) => x.user.id), ['1', '3']);
 });
+
+test('askRestart: true when the supervisor takes the request, false (and no file left) when nobody does', async () => {
+  const { askRestart } = await import('../dashboard/util.js');
+  const fs = await import('node:fs');
+  const file = (await import('node:path')).join(fs.mkdtempSync((await import('node:path')).join((await import('node:os')).tmpdir(), 'ask-')), 'restart-request');
+  assert.equal(await askRestart(file, 300), false);
+  assert.equal(fs.existsSync(file), false);
+  setTimeout(() => fs.unlinkSync(file), 100);
+  assert.equal(await askRestart(file, 2000), true);
+});

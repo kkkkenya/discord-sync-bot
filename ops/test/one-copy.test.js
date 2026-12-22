@@ -79,3 +79,44 @@ test('no program decides "already running" from a process id alone', () => {
   const files = ['ops/supervise.js', 'ops/switch-drive.js', 'pc/src/index.js', 'community/src/index.js', ...readdirSync(join(ROOT, 'whatsapp/src')).map((f) => `whatsapp/src/${f}`)];
   for (const f of files) assert.doesNotMatch(readFileSync(join(ROOT, f), 'utf8'), /process\.kill\(\w+, 0\)/, f);
 });
+
+// Same file as the other supervisor test on purpose: they share the test lock, so they must not run at once.
+async function supervised(run) {
+  const dir = mkdtempSync(join(tmpdir(), 'supervise-'));
+  const config = join(dir, 'bots.json');
+  const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
+  const bot = `ops/test/data/guard-${process.pid}`;
+  // a bot that tidies up before it goes, and one that knows nothing about the supervisor
+  const tidy = `process.on('supervisor-gone', () => { console.log('tidied up'); process.exit(0); }); console.log('tidy pid ' + process.pid); setInterval(() => {}, 1000)`;
+  const plain = `console.log('plain pid ' + process.pid); setInterval(() => {}, 1000)`;
+  writeFileSync(config, JSON.stringify([{ name: 'tidy', dir: bot, args: ['-e', tidy] }, { name: 'plain', dir: bot, args: ['-e', plain] }]));
+  const child = spawn(process.execPath, [join(ROOT, 'ops/supervise.js'), '--config', config], { stdio: 'ignore' });
+  const text = () => { try { return readFileSync(join(ROOT, bot, 'data/logs', `${day}.log`), 'utf8'); } catch { return ''; } };
+  const until = async (cond) => { for (let i = 0; i < 150 && !cond(); i++) await new Promise((r) => setTimeout(r, 100)); return cond(); };
+  const pids = () => [...text().matchAll(/(?:tidy|plain) pid (\d+)/g)].map((m) => Number(m[1]));
+  const alive = (pid) => { try { return process.kill(pid, 0); } catch { return false; } };
+  try {
+    assert.ok(await until(() => pids().length === 2), 'both bots started');
+    await run({ child, text, until, pids, alive });
+  } finally {
+    child.kill();
+    for (const pid of pids()) try { process.kill(pid); } catch { /* gone */ }
+    await new Promise((r) => setTimeout(r, 300));
+    rmSync(join(ROOT, bot), { recursive: true, force: true, maxRetries: 5 });
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+test('killing the supervisor leaves no bot behind', () => supervised(async ({ child, until, pids, alive }) => {
+  const started = pids();
+  child.kill('SIGKILL');
+  assert.ok(await until(() => !started.some(alive)), 'both bots ended with it');
+}));
+
+test('a restart request lets each bot tidy up, then starts it again', () => supervised(async ({ text, until, pids, alive }) => {
+  const started = pids();
+  writeFileSync(join(ROOT, 'ops/data/restart-request-test'), '');
+  assert.ok(await until(() => pids().length === 4), 'both started again');
+  assert.match(text(), /tidied up/);
+  assert.ok(!started.some(alive));
+}));

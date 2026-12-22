@@ -50,15 +50,20 @@ export async function saveUpload(root, req, q) {
   const size = Number(req.headers['content-length'] || 0);
   if (size > UPLOAD_MAX) throw Object.assign(new Error('Files up to 100 MB.'), { status: 413 });
   fs.mkdirSync(path.dirname(t.path), { recursive: true });
-  const dest = freeName(t.path);
+  // a name being uploaded right now is taken too (its .part file, made here before anything is awaited)
+  const dest = freeName(t.path, (p) => fs.existsSync(p) || fs.existsSync(`${p}.part`));
   const part = `${dest}.part`;
+  fs.closeSync(fs.openSync(part, 'wx'));
   const out = fs.createWriteStream(part);
+  let failed = null;
+  out.on('error', (e) => { failed = e; }); // disk full, Drive gone: the upload fails, not the dashboard
   let got = 0;
   try {
     for await (const chunk of req) {
       got += chunk.length;
       if (got > UPLOAD_MAX) throw Object.assign(new Error('Files up to 100 MB.'), { status: 413 });
-      if (!out.write(chunk)) await new Promise((ok) => out.once('drain', ok));
+      if (failed) throw failed;
+      if (!out.write(chunk)) await new Promise((ok, no) => { out.once('drain', ok); out.once('error', no); });
     }
     await new Promise((ok, no) => out.end((e) => (e ? no(e) : ok())));
     fs.renameSync(part, dest);

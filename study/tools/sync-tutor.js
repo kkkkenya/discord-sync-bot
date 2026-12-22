@@ -11,7 +11,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const STUDY = fileURLToPath(new URL('../', import.meta.url));
-export const LH = process.env.LEARNHARNESS_DIR || 'C:/Users/grego/Downloads/learnharness';
+export const LH = process.env.LEARNHARNESS_DIR || 'C:/Users/grego/Downloads/Projects & Dev/LearnHarness/learnharness';
 export const DEST = join(STUDY, 'tutor', 'src');
 export const PIN = join(STUDY, 'tutor', 'PIN.json');
 

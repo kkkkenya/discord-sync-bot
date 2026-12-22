@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 import { parseEnv } from 'node:util';
 
 const ROOT = fileURLToPath(new URL('../../', import.meta.url));
-const LH = 'C:/Users/grego/Downloads/learnharness';
+const LH = 'C:/Users/grego/Downloads/Projects & Dev/LearnHarness/learnharness';
 // the Hub Dumper folder: DUMPER_DIR in pc/.env (it moved to another Drive account on 2026-12-05)
 const HUB = (() => { try { return parseEnv(readFileSync(join(ROOT, 'pc/.env'), 'utf8')).DUMPER_DIR || 'G:/My Drive/Hub Dumper'; } catch { return 'G:/My Drive/Hub Dumper'; } })();
 const SKIP = new Set(['From Crux', 'WhatsApp']);

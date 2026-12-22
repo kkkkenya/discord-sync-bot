@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const HUB = fileURLToPath(new URL('../../', import.meta.url)); // discord-sync-bot/
-const LH = process.env.LEARNHARNESS_DIR || 'C:/Users/grego/Downloads/learnharness';
+const LH = process.env.LEARNHARNESS_DIR || 'C:/Users/grego/Downloads/Projects & Dev/LearnHarness/learnharness';
 const BASELINE = fileURLToPath(new URL('scope-baseline.json', import.meta.url));
 
 // Unit file globs (fixplan-j §5). `lh:` = the learnharness repo. Checks in study/test/units/ belong to no unit.

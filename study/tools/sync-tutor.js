@@ -33,7 +33,8 @@ export const SYNC_LIST = [
   'lib/document-refs.ts',
 ];
 
-const sha = (buf) => createHash('sha1').update(buf).digest('hex');
+// The copy is text. Git may give it Windows or Unix line endings, so they never count as a difference.
+const sha = (buf) => createHash('sha1').update(buf.toString('latin1').replaceAll('\r\n', '\n'), 'latin1').digest('hex');
 function walk(root, rel) {
   const full = join(root, rel);
   if (!existsSync(full)) return [];

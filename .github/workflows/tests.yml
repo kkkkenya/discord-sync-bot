@@ -22,4 +22,8 @@ jobs:
       - name: Install
         shell: bash
         run: for d in pc community whatsapp study; do (cd "$d" && npm ci --no-audit --no-fund); done
+      - name: Build the tutor bundle # not in git; Vercel builds it on every deploy, and the study tests load it
+        if: matrix.suite == 'study'
+        working-directory: study
+        run: node tools/build-tutor.js
       - run: node tools/check.js ${{ matrix.suite }}

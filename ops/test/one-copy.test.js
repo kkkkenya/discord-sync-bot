@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -55,6 +55,7 @@ test('the supervisor starts its bots over a stale lock whose process id is in us
   const day = new Date().toLocaleDateString('en-CA', { timeZone: 'Africa/Nairobi' });
   const bot = `ops/test/data/stale-${process.pid}`;
   writeFileSync(config, JSON.stringify([{ name: 'probe', dir: bot, args: ['-e', "console.log('probe is up'); setInterval(() => {}, 1000)"] }]));
+  mkdirSync(join(ROOT, 'ops/data'), { recursive: true }); // not in git: a fresh clone has none
   writeFileSync(join(ROOT, 'ops/data/supervise-test.lock'), String(process.ppid));
   const child = spawn(process.execPath, [join(ROOT, 'ops/supervise.js'), '--config', config], { stdio: 'ignore' });
   const log = join(ROOT, bot, 'data/logs', `${day}.log`);

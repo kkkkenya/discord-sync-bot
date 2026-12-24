@@ -1,7 +1,7 @@
 {
-  "commit": "25c1090d9fd3d082be4f3005b716e05e6bbd210a",
+  "commit": "db898fb7c079e9c0693ab4d962bde52a8f4cd4e3",
   "dirty": true,
-  "syncedAt": "2026-12-24T14:13:51.444Z",
+  "syncedAt": "2026-12-24T14:27:15.801Z",
   "files": {
     "components/figure-check.tsx": "ae9bf269e577cd2dcc0bfb7d8dbfe04f16fd57cf",
     "components/lesson-slider.tsx": "c78e4bf2c244ac34a3bc1d45fc5efa210d4d39ed",
@@ -41,7 +41,7 @@
     "lib/mechanics/power.ts": "dba04b6c4a8c691c1037b66fdf724b9066dbd899",
     "lib/mechanics/powersys.ts": "ef708d7bf061c96aa99eb3bac3fea87eecad3c7b",
     "lib/mechanics/pulley.ts": "518050e719c94b421af438648ed7a026c671b820",
-    "lib/mechanics/question-figure.ts": "026c2c3d168568e70b3fb588a134967ebc176081",
+    "lib/mechanics/question-figure.ts": "71023b14813b9a073f5932d1aceac0c59d479e54",
     "lib/mechanics/registry.ts": "84cad7d019cddc7e5a773eecd27c3b77a67397f7",
     "lib/mechanics/scene.ts": "29dad6d752484687a9d1f7a5a6db2bb8df0834ba",
     "lib/mechanics/shaft.ts": "139d9ecd39e20f9781644e87a28ffbdbc1614226",

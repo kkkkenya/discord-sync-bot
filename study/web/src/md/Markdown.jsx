@@ -87,14 +87,16 @@ function reveal(fig) {
   fig.nextElementSibling?.classList.contains('md-cut') && (fig.nextElementSibling.hidden = true);
   fig.querySelector('.md-fbd-fig').innerHTML = f.svg;
   fig.querySelector('figcaption').innerHTML = fbdCaption(f);
+  addSliders(fig);
 }
 
-// sliders under a drawn figure (FigureSliders.jsx); returns what takes them away again
+// sliders under a drawn figure (FigureSliders.jsx): at once, or when a practice figure shows its values
+const sliderRoots = new WeakMap(); // figure -> its sliders' React root
 function addSliders(fig) {
-  if (fig.dataset.live || 'asked' in fig.dataset) return null;
+  if (fig.dataset.live || 'asked' in fig.dataset) return;
   const { spec } = fig.dataset;
   const first = showFbd(spec);
-  if (!first.ok || !first.controls.length) return null;
+  if (!first.ok || !first.controls.length) return;
   fig.dataset.live = '1';
   const holder = fig.querySelector('.md-fbd-fig');
   const cap = fig.querySelector('figcaption');
@@ -104,9 +106,13 @@ function addSliders(fig) {
   let reset = () => {};
   cap.addEventListener('click', (e) => { if (e.target.closest('.md-fbd-reset')) reset(); });
   const root = createRoot(box);
+  sliderRoots.set(fig, root);
   root.render(<FigureSliders spec={spec} bindReset={(f) => { reset = f; }}
     onFigure={(f, moved) => { holder.innerHTML = f.svg; cap.innerHTML = fbdCaption(f, moved); }} />);
-  return () => queueMicrotask(() => root.unmount()); // React does not allow it in the middle of its own render
+}
+function removeSliders(fig) {
+  const root = sliderRoots.get(fig);
+  if (root) queueMicrotask(() => root.unmount()); // React does not allow it in the middle of its own render
 }
 
 function Markdown({ text, streaming = false, className = '' }) {
@@ -116,7 +122,8 @@ function Markdown({ text, streaming = false, className = '' }) {
     const el = root.current;
     if (!el) return undefined;
     const figs = [...el.querySelectorAll('figure.md-fbd')];
-    const undo = [...figs.map(addSliders), ...figs.map(addCut), ...figs.map(addCheck)].filter(Boolean);
+    figs.forEach(addSliders);
+    const undo = [...figs.map(addCut), ...figs.map(addCheck)].filter(Boolean);
     el.querySelectorAll('.md-mermaid').forEach((box) => {
       const src = box.dataset.src;
       const put = (svg) => { box.innerHTML = svg; box.classList.add('drawn'); };
@@ -127,7 +134,7 @@ function Markdown({ text, streaming = false, className = '' }) {
         box.insertAdjacentHTML('beforeend', '<p class="md-note">This diagram could not be drawn. Here is its text.</p>');
       });
     });
-    return () => undo.forEach((f) => f());
+    return () => { undo.forEach((f) => f()); figs.forEach(removeSliders); };
   }, [html]);
   const onClick = async (e) => {
     const show = e.target.closest('.md-fbd-reveal');

@@ -27,3 +27,10 @@ test('there is one slider, not a second copy for the web', () => {
   const web = readFileSync(new URL('../web/src/md/FigureSliders.jsx', import.meta.url), 'utf8');
   assert.match(web, /tutor\/src\/components\/lesson-slider\.tsx/);
 });
+
+test('"Show the values" on a practice figure brings its sliders, and they are taken away with the message', () => {
+  const md = readFileSync(new URL('../web/src/md/Markdown.jsx', import.meta.url), 'utf8');
+  const reveal = md.match(/\nfunction reveal\(fig\) \{[\s\S]*?\n\}/)[0];
+  assert.match(reveal, /delete fig\.dataset\.asked;[\s\S]*addSliders\(fig\);/, 'after the figure stops being a practice one');
+  assert.match(md, /return \(\) => \{[^}]*removeSliders/, 'the message\'s clean-up covers sliders added later');
+});

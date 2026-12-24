@@ -3,6 +3,7 @@
 // token, and rides in the signed crux_session cookie (30 days). It's checked again once a day (router.js).
 import { randomBytes } from 'node:crypto';
 import { GUILD_ID, ROLES } from '../../lib/config.js';
+import { trialEnd } from '../../lib/trial.js';
 import { cookieHeader, readCookie, sign, verify } from '../../lib/session.js';
 
 export const SESSION_DAYS = 30;
@@ -21,8 +22,12 @@ export function tierFor(member, userId, ownerId = process.env.OWNER_ID) {
   return 'none';
 }
 
+// when a trial member's free week ends (ISO), or null when Discord gave no join date. In the cookie even when null, so
+// it is looked up once and not on every request.
+export const trialEndsOf = (member) => trialEnd(member?.joined_at)?.toISOString() ?? null;
+
 export const sessionCookie = (user, now = Date.now()) => cookieHeader('crux_session',
-  sign({ kind: 'session', id: user.id, name: user.name, tier: user.tier, ...(user.avatar && { avatar: user.avatar }), checked: now, exp: now + SESSION_DAYS * 864e5 }), SESSION_DAYS * 86400);
+  sign({ kind: 'session', id: user.id, name: user.name, tier: user.tier, ...(user.avatar && { avatar: user.avatar }), ...(user.tier === 'trial' && { trialEnds: user.trialEnds ?? null }), checked: now, exp: now + SESSION_DAYS * 864e5 }), SESSION_DAYS * 86400);
 // a Discord user's picture (Today's greeting), or null when they use the default one
 export const avatarOf = (u) => (u?.id && u.avatar ? `https://cdn.discordapp.com/avatars/${u.id}/${u.avatar}.png?size=96` : null);
 // Only a session opens the web app: the same key signs relay keys ('ai') and sign-in states ('state'). Cookies from
@@ -92,7 +97,7 @@ export async function authRoute(action, request, { db }) {
     if (!token.access_token) return redirect('/app#/signin?problem=discord');
     const me = await fetch(`${DISCORD}/users/@me`, { headers: { Authorization: `Bearer ${token.access_token}` } }).then((r) => r.json());
     const member = await memberOf(me.id);
-    const user = { id: me.id, name: member?.nick || me.global_name || me.username, tier: tierFor(member, me.id), avatar: avatarOf(me) };
+    const user = { id: me.id, name: member?.nick || me.global_name || me.username, tier: tierFor(member, me.id), avatar: avatarOf(me), trialEnds: trialEndsOf(member) };
     await rememberUser(db, user);
     return redirect('/', [sessionCookie(user), cookieHeader('crux_state', '', 0)]);
   }

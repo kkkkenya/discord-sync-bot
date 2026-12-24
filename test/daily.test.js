@@ -69,3 +69,10 @@ test('M1: if #payments cannot be read, no paid role is touched and the rest stil
   assert.match(r.errors[0], /payments/);
   assert.ok(r.morningPost);
 });
+
+test('a trial member with no join date keeps the role, and is reported', async () => {
+  const { calls } = guild({ members: [member('31', [ROLES.trial], { joined_at: null })], payments: [] });
+  const r = await runDaily(now);
+  assert.equal(removed(calls, '31', ROLES.trial), false);
+  assert.match(r.held.join(), /join date/);
+});

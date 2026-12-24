@@ -26,6 +26,7 @@ import Teach from './Teach.jsx';
 import Today from './Today.jsx';
 import Units from './Units.jsx';
 import UnitNotes from './UnitNotes.jsx';
+import AfterExam from './AfterExam.jsx';
 import AddToHub from './AddToHub.jsx';
 import HubFiles from './HubFiles.jsx';
 import UnitPapers from './UnitPapers.jsx';
@@ -356,6 +357,7 @@ export default function App({ user }) {
         </Suspense>
         </LazyBoundary>
       )}
+      {!bare && page === 'today' && !settingsOpen && s.examsToAsk?.length > 0 && <AfterExam key={`${s.examsToAsk[0].unit}|${s.examsToAsk[0].date}`} exam={s.examsToAsk[0]} setUnit={setUnit} refresh={refresh} notify={notify} />}
       {settingsOpen && <Settings s={s} user={user} unit={unit} notify={notify} refresh={refresh} onProblem={setProblem} onClose={() => (history.length > 1 ? history.back() : goTo(href('today')))} />}
       {toast && (
         <div className="toast" role="status">

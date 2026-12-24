@@ -21,7 +21,7 @@ const send = async (method, path, body) => {
 
 // Offline changes: edits that need no AI (dates, ratings, topics, settings, timer, marks) are kept on this device
 // and sent in order when Crux is back online. Anything that needs AI or reads files still needs a connection.
-const QUEUE = /^(units|stickies(\/[\w-]+)?|marks(\/[\w-]+)?|topics(\/(?!suggest)[\w-]+)?|subtopics(\/audit|\/(?!suggest)[\w-]+)?|settings|sync|focus|hints|attempts\/(broke|flag)|mocks\/[\w-]+|materials\/(?!make)[\w-]+|learner)(\?.*)?$/;
+const QUEUE = /^(units|stickies(\/[\w-]+)?|marks(\/[\w-]+)?|topics(\/(?!suggest)[\w-]+)?|subtopics(\/audit|\/(?!suggest)[\w-]+)?|settings|sync|focus|hints|attempts\/(broke|flag)|mocks\/[\w-]+|materials\/(?!make)[\w-]+|learner|exams)(\?.*)?$/;
 const OUTBOX = 'crux-outbox';
 const every = () => { try { const l = JSON.parse(localStorage.getItem(OUTBOX)); return Array.isArray(l) ? l : []; } catch { return []; } };
 const mine = (x) => !x.uid || x.uid === currentUser();

@@ -75,6 +75,17 @@ export function RoomsLobby({ unit, title, invite = '' }) {
   return (
     <>
       {notice && <p className="card muted" role="status">{notice}</p>}
+      <section className="card" aria-label="Public rooms">
+        <h2 className="room-h">Always open</h2>
+        <p className="row-sub">No host needed. Each block shows one past-paper question for your unit, and you check it in the break.</p>
+        {Object.entries(PUBLIC_ROOMS).map(([id, r]) => (
+          <div key={id} className="room-row">
+            <span className="row-main"><b>{r.name}</b><span className="row-sub">{r.focus} min focus, {r.block - r.focus} min break, on the clock</span></span>
+            <button className="btn" type="button" onClick={() => joinRoom(id)}>Join</button>
+          </div>
+        ))}
+        <p className="row-sub">These rooms show how many people are in them, never who.</p>
+      </section>
       <form className="card" onSubmit={run(() => joinCode(code))} aria-label="Join with a code">
         <label className="field">Join with a code
           <span className="room-join">
@@ -101,16 +112,6 @@ export function RoomsLobby({ unit, title, invite = '' }) {
         )}
       </section>
       {error && <p className="notice bad" role="alert">{error}</p>}
-      <section className="card" aria-label="Public rooms">
-        <h2 className="room-h">Public rooms</h2>
-        {Object.entries(PUBLIC_ROOMS).map(([id, r]) => (
-          <div key={id} className="room-row">
-            <span className="row-main"><b>{r.name}</b><span className="row-sub">{r.focus} min focus, {r.block - r.focus} min break, on the clock</span></span>
-            <button className="btn" type="button" onClick={() => joinRoom(id)}>Join</button>
-          </div>
-        ))}
-        <p className="row-sub">Public rooms show how many are in them, never who.</p>
-      </section>
     </>
   );
 }

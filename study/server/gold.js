@@ -22,16 +22,17 @@ export function shouldReplace(stored, incoming) {
 
 // "(a) 12 N (b) 4 m", "175 kNm; 4.3°", ["175 kNm", "4.3°"] → the parts that hold a number.
 export function answerParts(answer) {
-  const list = Array.isArray(answer) ? answer : String(answer ?? '').split(/;|\n|\s(?=\(?(?:[a-h]|i{1,3}|iv|v)\)\s)/i);
+  const list = Array.isArray(answer) ? answer : String(answer ?? '').split(/;|\n|,\s+(?=[^,;]*\d)|\s+and\s+(?=[^,;]*\d)|\s(?=\(?(?:[a-h]|i{1,3}|iv|v)\)\s)/i);
   return list.map((p) => String(p).replace(/^\s*\(?(?:[a-h]|i{1,3}|iv|v)\)\s*/i, '').trim()).filter((p) => parseAnswer(p).value != null);
 }
 
 // Do two answers agree? The one with fewer parts is checked: each of its parts must match some part of the other
 // (value and unit, 1%). null when either side has no number (a derivation, a definition): nothing to compare.
-export function sameAnswer(x, y) {
+// all: true (two solvers): both must give the same number of parts, else there is nothing to call agreement.
+export function sameAnswer(x, y, { all = false } = {}) {
   const a = answerParts(x);
   const b = answerParts(y);
-  if (!a.length || !b.length) return null;
+  if (!a.length || !b.length || (all && a.length !== b.length)) return null;
   const [few, many] = a.length <= b.length ? [a, b] : [b, a];
   const hit = (p) => many.some((q) => compareAnswers(p, q).verdict === 'right' || compareAnswers(q, p).verdict === 'right');
   const readable = few.filter((p) => many.some((q) => compareAnswers(p, q).verdict !== 'unreadable'));
@@ -52,7 +53,7 @@ export function settle({ key = null, first, told = null, second = null }) {
     if (blind === false) return { level: 'single', winner: 'first', reason: 'does not match the printed answer', review: true };
   }
   if (second == null) return { level: 'single', winner: 'first', reason: 'one solver', review: false };
-  const agree = sameAnswer(first, second);
+  const agree = sameAnswer(first, second, { all: true });
   if (agree == null) return { level: 'single', winner: 'first', reason: 'nothing to compare', review: false };
   if (agree) return { level: 'agreed', winner: 'first', reason: 'two solvers agree', review: false };
   return { level: 'single', winner: 'first', reason: 'the solvers disagree', review: true };

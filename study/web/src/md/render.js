@@ -9,12 +9,13 @@
 // Renderer choice: marked plus our own blocks (streamdown needs Tailwind-styled parts; see fixplan-j 3.9).
 import katex from 'katex';
 import { Marked } from 'marked';
-import { analyze, applyControls, compareClaimed, controlsFor, parseFbd } from '../../../tutor/src/lib/mechanics/index.ts';
+import { hideSolved, questionSpec } from '../../../tutor/src/lib/mechanics/question-figure.ts';
+import { analyze, applyControls, compareClaimed, liveControls, parseFbd, watched } from '../../../tutor/src/lib/mechanics/index.ts';
 
 export const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 
 // The figure follows Crux's own colours, so it reads in light and dark.
-const THEME = { fg: 'var(--text)', bg: 'var(--surface-solid)', accent: 'var(--link)', muted: 'var(--text-2)' };
+const THEME = { fg: 'var(--text)', bg: 'var(--surface-solid)', accent: 'color-mix(in srgb, var(--a2) 62%, var(--text))', muted: 'var(--text-2)' };
 
 const hash = (s) => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h * 33) ^ s.charCodeAt(i)) >>> 0; return h.toString(36); };
 
@@ -23,12 +24,12 @@ export function showFbd(spec, values = {}, prefix = `fbd${hash(spec)}`) {
   const r = parseFbd(spec);
   if (!r.ok) return { ok: false, error: r.error };
   try {
-    const controls = controlsFor(r.parsed.spec);
+    const controls = liveControls(r.parsed.spec, values);
     const moved = Object.keys(values).length > 0;
     const a = analyze({ spec: applyControls(r.parsed.spec, values), claimed: r.parsed.claimed }, THEME, prefix, !moved);
     const label = `Figure of a ${r.parsed.spec.kind}. ${[...a.solution.lines, a.solution.breaking].filter(Boolean).join('. ')}`;
     const svg = a.figure.svg.replace(/^<svg /, `<svg aria-label="${esc(label)}" `);
-    return { ok: true, svg, viewBox: a.figure.viewBox, controls, lines: a.solution.lines, breaking: a.solution.breaking || '', warnings: a.solution.warnings, mismatches: a.mismatches, signOnly: a.mismatches.every((m) => compareClaimed({ [m.key]: -m.claimed }, a.solution).length === 0) };
+    return { ok: true, values: a.solution.values, di: a.solution.values.DI, svg, viewBox: a.figure.viewBox, controls, watch: watched(r.parsed.spec, a), lines: a.solution.lines, breaking: a.solution.breaking || '', warnings: a.solution.warnings, mismatches: a.mismatches, signOnly: a.mismatches.every((m) => compareClaimed({ [m.key]: -m.claimed }, a.solution).length === 0) };
   } catch (e) {
     return { ok: false, error: `${r.parsed.spec.kind}: ${e instanceof Error ? e.message : String(e)}` };
   }
@@ -47,13 +48,31 @@ export function fbdCaption(f, moved = false) {
 const codeBlock = (text, lang = '') =>
   `<div class="md-codewrap"><pre class="md-code"><code${lang ? ` class="language-${esc(lang.replace(/[^\w-]/g, ''))}"` : ''}>${esc(text)}</code></pre><button type="button" class="md-copy" aria-label="Copy code">Copy</button></div>`;
 
+// The truss a student can cut (method of sections), or null: components/truss-cut.tsx does the rest.
+export function cuttable(spec) {
+  const r = parseFbd(spec);
+  if (!r.ok || r.parsed.spec.kind !== 'truss' || r.parsed.spec.members.length < 4) return null;
+  const f = showFbd(spec);
+  return f.ok && f.di === 0 ? r.parsed.spec : null;
+}
+const drawing = (f) => `<div class="md-fbd-fig" style="aspect-ratio:${Math.round(f.viewBox.w)} / ${Math.round(f.viewBox.h)};max-width:${Math.round(f.viewBox.w)}px">${f.svg}</div>`;
+
+// "practice": true, or a problem's own figure: only what the question gives is written on it until the student asks.
+function askedFigure(spec) {
+  const raw = JSON.parse(spec);
+  const f = showFbd(JSON.stringify(questionSpec(raw)));
+  if (!f.ok) return null;
+  const svg = hideSolved(f.svg, raw, f.values).replace(/ aria-label="[^"]*"/, ` aria-label="Figure of a ${esc(raw.kind)}"`);
+  return `<figure class="md-fbd" data-asked data-spec="${esc(spec)}">${drawing({ ...f, svg })}<figcaption><p>Work it out first. <button type="button" class="md-fbd-reveal">Show the values</button></p></figcaption></figure>`;
+}
+
 function fbdFigure(spec) {
   const f = showFbd(spec);
   if (!f.ok) {
     return `<div class="md-fbd-error" role="alert"><p><b>This figure could not be drawn.</b> ${esc(f.error)}</p>${codeBlock(spec)}</div>`;
   }
-  const { w, h } = f.viewBox;
-  return `<figure class="md-fbd" data-spec="${esc(spec)}"><div class="md-fbd-fig" style="aspect-ratio:${Math.round(w)} / ${Math.round(h)};max-width:${Math.round(w)}px">${f.svg}</div><figcaption>${fbdCaption(f)}</figcaption></figure>`;
+  if (JSON.parse(spec).practice === true) return askedFigure(spec);
+  return `<figure class="md-fbd" data-spec="${esc(spec)}">${drawing(f)}<figcaption>${fbdCaption(f)}</figcaption></figure>`;
 }
 
 // ---- maths: lifted out before Markdown sees the text, put back after ----

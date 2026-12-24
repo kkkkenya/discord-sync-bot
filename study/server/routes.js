@@ -23,6 +23,9 @@ import { buildPrompt } from './prompt.js';
 import { nextActions } from './next.js';
 import { ankiResponse } from './anki-store.js';
 import { activity, insights } from './insights.js';
+import { progress } from './progress.js';
+import { examsToAsk, mergeExams, tellExam } from './after-exam.js';
+import { roomQuestion, tryQuestion } from './try-store.js';
 import { deleteNote, importNotes, listNotes, loadNotes, ownNotes } from './notes-store.js';
 import { bump, usedToday } from './usage.js';
 import { downloadLink } from './downloads.js';
@@ -39,7 +42,7 @@ import { askText, firstAsk, schemeList } from './schemes.js';
 import { dm } from '../../lib/discord.js';
 import { learnFor, topicPlaces } from './learn-store.js';
 import { aboutStudent, learnerState, learnerUpdate } from './learner-store.js';
-import { KEY_LABEL, askAbout, askPassage, breakOf, checkAnswer, checkPhoto, classExplain, disputeSolution, ensureCheckpoints, explainBatch, explainQuestion, markBroke, savedExplain } from './practice.js';
+import { KEY_LABEL, askAbout, askPassage, breakOf, checkAnswer, checkPhoto, classExplain, currentExplain, disputeSolution, ensureCheckpoints, explainBatch, explainQuestion, markBroke, savedExplain } from './practice.js';
 import { LISTS, add, data, patch, remove, save } from './store.js';
 import { CAPS, INTAKE } from './defs.js';
 import { cleanAnswers, followUps, makePlan, notePlan, planAllowed } from './intake.js';
@@ -57,7 +60,7 @@ const state = () => {
     styles: Object.entries(STYLES).map(([id, x]) => ({ id, name: x.name })),
     today, data: shown, calendar, plan: todayPlan(today), stats: stats(today),
     retiredCards: cards?.length || 0, coach: coachReady(), ai: aiReady(), media: { image: canRead('image'), audio: canRead('audio') }, provider: provider(), settings: data.settings,
-    mastery: masteryMap(today), library: libraryMeta(), board: todayBoard(today),
+    mastery: masteryMap(today), library: libraryMeta(), board: todayBoard(today), examsToAsk: examsToAsk(data, today),
     next: nextActions(today, { prepared: new Set(Object.values(library.files).filter((e) => e.text).map((e) => e.unit)) }),
   };
 };
@@ -431,7 +434,7 @@ const routes = {
   // The full worked solution and free body diagram for a question: { unit, questionId, fresh? }.
   'GET /api/attempts/explain': async (q) => {
     const row = data.paperq.find((x) => x.id === q.get('questionId') && x.unit === q.get('unit'));
-    return savedExplain(row) || (row && await classExplain(row)) || { none: true }; // a shared solution costs no AI
+    return (row && (await currentExplain(row) || await classExplain(row))) || { none: true }; // a shared solution costs no AI
   },
   'POST /api/attempts/explain': async (q, body) => explainQuestion(body || {}),
   // Solve several: { unit, questionIds } → the next 2-4 solved in one AI call; { done, left }.
@@ -445,6 +448,14 @@ const routes = {
   // Insights across every unit: weakspots by priority (with the mistakes behind each and when it was last tried),
   // mistakes by type over 14 days, and questions tried per day for 14 days.
   'GET /api/insights': (q, body, ctx) => insights(ctx?.today || nairobiDay()),
+  // Strengths and weaknesses: a score for each kind of mistake, now, before and by half-year, and each unit's understanding.
+  'GET /api/progress': () => progress(data),
+  // One real past-paper question to try: ?turn=n for another, ?unit= for one unit; ?room=hub&unit= for the question
+  // everyone in that public room is on. No AI.
+  'GET /api/try': (q, body, ctx) => (q.get('room') ? roomQuestion(q.get('room'), q.get('unit')) : tryQuestion({ unit: q.get('unit'), turn: Number(q.get('turn')) || 0, today: ctx?.today || nairobiDay() })),
+  'GET /api/exams': (q, body, ctx) => ({ examsToAsk: examsToAsk(data, ctx?.today || nairobiDay()) }),
+  // How a paper went: { unit, date, how, note? }, asked the first time Crux opens after its day.
+  'POST /api/exams': (q, body, ctx) => { tellExam(data, body || {}); save(); return { examsToAsk: examsToAsk(data, ctx?.today || nairobiDay()) }; },
   'GET /api/activity': async (q, body, ctx) => {
     const today = ctx?.today || nairobiDay();
     const since = new Date(Date.parse(`${today}T00:00:00+03:00`) - 150 * 864e5).toISOString();
@@ -689,6 +700,8 @@ async function importData(file, userId) {
     const mark = list === 'paperq' || list === 'attempts';
     for (const x of doc[list]) if (x?.id && !have.has(x.id)) { data[list].push(mark ? { ...x, imported: true } : x); have.add(x.id); added[list] = (added[list] || 0) + 1; }
   }
+  const exams = mergeExams(data, doc.exams);
+  if (exams) added.exams = exams;
   const notes = Array.isArray(file.notes) && file.notes.length && userId ? await importNotes(userId, file.notes, data.units.map((u) => u.code)) : null;
   save();
   return { added, notes };

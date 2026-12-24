@@ -215,7 +215,7 @@ test('explain gets the block; a shared writer does not, and nothing personal goe
 });
 
 test('the document carries the learner field; old documents get it on load', () => {
-  assert.equal(VERSION, 3);
+  assert.equal(VERSION, 4);
   assert.deepEqual(normalize({ version: 2 }).learner, { notes: [], hidden: [] });
   const kept = normalize({ version: 2, learner: { notes: [{ id: 'x', text: 'y' }], hidden: ['mistake:units'] } });
   assert.equal(kept.learner.notes[0].text, 'y');

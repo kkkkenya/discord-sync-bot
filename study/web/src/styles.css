@@ -12,7 +12,7 @@
   --text: #16171b; --text-2: #5b606c; --text-3: #868b93;
   --separator: rgba(20, 22, 30, 0.08);
   --accent: #f2c200; --on-accent: #1a1a1a; --accent-soft: rgba(242, 194, 0, 0.2);
-  --link: #1f6f8b;
+  --link: #0b6b4b;
   --focus: #0a84ff;
   --good: #3a9465; --warn: #c97d34; --bad: #c95752;
   --radius-s: 8px; --radius: 10px; --radius-l: 14px; --radius-nav: 16px;
@@ -33,11 +33,11 @@
 /* dark: the device's setting, unless Settings says Light; or always, when Settings says Dark (look.js) */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --surface: rgba(28, 29, 34, 0.76); --surface-2: rgba(255, 255, 255, 0.07); --surface-solid: #1c1d22;
-    --glass: rgba(28, 29, 34, 0.6); --glass-bd: rgba(255, 255, 255, 0.07); --glass-hi: rgba(255, 255, 255, 0.04); --pill: rgba(255, 255, 255, 0.12);
+    --surface: rgba(17, 30, 25, 0.76); --surface-2: rgba(255, 255, 255, 0.07); --surface-solid: #111e19;
+    --glass: rgba(17, 30, 25, 0.6); --glass-bd: rgba(255, 255, 255, 0.07); --glass-hi: rgba(255, 255, 255, 0.04); --pill: rgba(255, 255, 255, 0.12);
     --text: #eeeff1; --text-2: #a0a5af; --text-3: #7d828c;
     --separator: rgba(255, 255, 255, 0.09);
-    --link: #7cc4d6;
+    --link: #6fd3a8;
     --good: #58bf86; --warn: #e3a05a; --bad: #e3726d;
     --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
     --grain: 0.16;
@@ -45,11 +45,11 @@
   }
 }
 :root[data-theme="dark"] {
-  --surface: rgba(28, 29, 34, 0.76); --surface-2: rgba(255, 255, 255, 0.07); --surface-solid: #1c1d22;
-  --glass: rgba(28, 29, 34, 0.6); --glass-bd: rgba(255, 255, 255, 0.07); --glass-hi: rgba(255, 255, 255, 0.04); --pill: rgba(255, 255, 255, 0.12);
+  --surface: rgba(17, 30, 25, 0.76); --surface-2: rgba(255, 255, 255, 0.07); --surface-solid: #111e19;
+  --glass: rgba(17, 30, 25, 0.6); --glass-bd: rgba(255, 255, 255, 0.07); --glass-hi: rgba(255, 255, 255, 0.04); --pill: rgba(255, 255, 255, 0.12);
   --text: #eeeff1; --text-2: #a0a5af; --text-3: #7d828c;
   --separator: rgba(255, 255, 255, 0.09);
-  --link: #7cc4d6;
+  --link: #6fd3a8;
   --good: #58bf86; --warn: #e3a05a; --bad: #e3726d;
   --shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
   --grain: 0.16;
@@ -730,30 +730,132 @@ input.narrow { width: 88px; }
 .pd-list input { margin-top: 5px; }
 .pd-list .row-main { display: grid; gap: 2px; }
 /* the in-app PDF viewer (PdfViewer.jsx): tabs over the page, read-only; the notes bar stays beside it */
-.pdfview { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: color-mix(in srgb, var(--text) 82%, #000); }
+/* not handed down: a page has hundreds of invisible words, and each would be restyled on every step of a drag */
+@property --pdf-size { syntax: '<length>'; inherits: false; initial-value: 0px; }
+@property --page-w { syntax: '<length>'; inherits: false; initial-value: 0px; }
+.pdfview { --under: #101815; position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; background: var(--under); }
+.pdf-reader { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; overflow: hidden; }
+/* laptops: a panel at the right, --pdf-size wide, the page beside it (body.pdf-split below) */
+.pdfview.is-side { left: auto; right: 0; width: var(--pdf-size); box-shadow: 0 0 40px -8px rgba(0, 0, 0, 0.45); }
+.pdfview.is-side.at-full { width: calc(100vw - 92px); }
+/* upright phones: a sheet from the bottom, --pdf-size tall; its smallest is a strip above the tabs */
+.pdfview.is-sheet { top: auto; height: var(--pdf-size); border-radius: var(--radius-l) var(--radius-l) 0 0; box-shadow: 0 -10px 34px -10px rgba(0, 0, 0, 0.5); }
+.pdfview.is-sheet.at-full { height: 100dvh; border-radius: 0; padding-top: env(safe-area-inset-top); }
+.pdfview.is-sheet.at-small { left: var(--nav-gap); right: var(--nav-gap); bottom: calc(var(--tabs) + 14px + env(safe-area-inset-bottom)); border-radius: var(--radius-nav); }
+body.in-session .pdfview.is-sheet.at-small, body.typing .pdfview.is-sheet.at-small { bottom: calc(var(--nav-gap) + env(safe-area-inset-bottom)); }
+@media (min-width: 768px) { .pdfview.is-sheet.at-small { left: calc(92px + var(--s4)); right: var(--s4); bottom: var(--s4); } }
+/* mid-drag it follows the finger; let go, it glides to its stop */
+.pdfview.is-side[data-drag] { right: 0; width: var(--pdf-size); }
+.pdfview.is-sheet[data-drag] { left: 0; right: 0; bottom: 0; height: var(--pdf-size); min-height: 24px; }
+.pdfview[data-glide]:not([data-drag]) { transition: width 0.26s cubic-bezier(0.22, 1, 0.36, 1), height 0.26s cubic-bezier(0.22, 1, 0.36, 1), left 0.26s, right 0.26s, bottom 0.26s; }
+body.pdf-dragging { user-select: none; -webkit-user-select: none; }
+.pdf-handle { position: relative; z-index: 3; flex: none; touch-action: none; }
+.pdf-handle::after { content: ""; position: absolute; border-radius: 999px; background: #b9c4bf; transition: background-color 0.15s, transform 0.2s var(--spring); }
+.pdf-handle:focus-visible { outline: none; }
+.pdf-handle:hover::after, .pdf-handle:focus-visible::after, [data-drag] .pdf-handle::after { background: #fff; }
+.pdf-handle:focus-visible::after { box-shadow: 0 0 0 3px var(--focus); }
+.is-side > .pdf-handle { position: absolute; top: 0; bottom: 0; left: -12px; width: 24px; cursor: ew-resize; }
+.is-side > .pdf-handle::after { left: 9px; top: 50%; width: 6px; height: 56px; margin-top: -28px; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.35); }
+.is-side > .pdf-handle:hover::after, .is-side[data-drag] > .pdf-handle::after { transform: scaleY(1.25); }
+.is-sheet > .pdf-handle { height: 18px; cursor: ns-resize; }
+.is-sheet > .pdf-handle::before { content: ""; position: absolute; left: 0; right: 0; top: -26px; bottom: 0; } /* a thumb's worth to hold, above the sheet too */
+.is-sheet.at-full > .pdf-handle::before { top: 0; bottom: -4px; }
+.is-sheet > .pdf-handle::after { left: 50%; top: 7px; width: 44px; height: 5px; margin-left: -22px; }
+.pdfview .pdf-bar.pdf-strip { background: none; margin: -4px var(--s2) 0; padding: 0; color: #fff; }
+.pdf-reopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--s2); height: 40px; padding: 0 var(--s2); border: 0; background: none; color: #fff; font: inherit; font-size: var(--t-s); font-weight: 650; text-align: left; cursor: pointer; }
+.pdf-reopen .icon { width: 16px; height: 16px; flex: none; }
+.pdf-reopen .pdf-tab-name { flex: 1; }
+.pdfview .pdf-strip .muted, .pdfview .pdf-strip .iconbtn { color: rgb(255 255 255 / .8); flex: none; }
+.pdfview.is-sheet.at-small:not([data-drag]) .pdf-reader { visibility: hidden; }
+/* sideways phones: the whole window, one row of tools, the page gets the rest */
+.pdfview.is-flat { left: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr); padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left); }
+.is-flat > .pdf-bar { margin: 2px 0 2px 4px; padding: 0; min-height: 0; }
+.is-flat > .pdf-reader { display: contents; }
+.is-flat .pdf-tools { flex-wrap: nowrap; padding: 0 4px; }
+.is-flat .pdf-find input { width: 84px; }
+.is-flat .pdf-tools .pdf-astext span { display: none; }
+.is-flat .pdf-scroll { grid-column: 1 / -1; padding-bottom: var(--s4); }
+/* put away: it shrinks into its tab, and grows out of it again */
+.pdfview.is-leaving, .pdfview.is-entering { transform-origin: 0 0; pointer-events: none; overflow: hidden; }
+.pdfview.is-leaving { animation: pdf-away 0.26s cubic-bezier(0.4, 0, 0.7, 0.4) forwards; }
+.pdfview.is-entering { animation: pdf-back 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+.pdfview.is-arriving { animation: pdf-side 0.26s cubic-bezier(0.22, 1, 0.36, 1); }
+.pdfview.is-sheet.is-arriving, .pdfview.is-flat.is-arriving { animation-name: pdf-up; }
+@keyframes pdf-away { 70% { opacity: 0.9; } to { opacity: 0; transform: translate(var(--to-x), var(--to-y)) scale(var(--to-sx), var(--to-sy)); } }
+@keyframes pdf-back { from { opacity: 0.2; transform: translate(var(--to-x), var(--to-y)) scale(var(--to-sx), var(--to-sy)); } }
+@keyframes pdf-side { from { opacity: 0; transform: translateX(48px); } }
+@keyframes pdf-up { from { opacity: 0; transform: translateY(48px); } }
+@media (prefers-reduced-motion: reduce) { .pdfview, .pdfview[data-glide], .pdf-handle::after { animation: none !important; transition: none !important; } }
+html[data-motion="off"] :is(.pdfview, .pdf-handle::after) { animation: none !important; transition: none !important; }
+/* sharing the screen: the page takes what the file leaves. The notes column steps aside; Pin to notes still works */
+body.pdf-split :is(.notesbar, .pdf-dock), body:has(.pdfview.is-flat) .notesbar { display: none; }
+body.pdf-split .pdfview { z-index: 22; } /* a pop-up or a menu of the page's still opens over it */
+body.pdf-dragging .notesbar { visibility: hidden; }
+body.pdf-split .st { right: var(--pdf-w); height: min(var(--sess-h, 100dvh), calc(100dvh - var(--pdf-h))); }
+@media (min-width: 900px) {
+  body.pdf-split .main { max-width: none; margin: 0; padding-left: calc(92px + var(--s5)); padding-right: calc(var(--pdf-w) + var(--s5)); }
+  body.pdf-split.in-study .main { padding: 0; }
+  body.pdf-split .focusbar { right: calc(var(--pdf-w) + var(--s4)); max-width: calc(100vw - var(--pdf-w) - 92px - 2 * var(--s4)); }
+  body.pdf-split .toast { left: calc((100vw - var(--pdf-w) + 92px) / 2); max-width: calc(100vw - var(--pdf-w) - 92px - 2 * var(--s4)); }
+  body.pdf-split :is(.st-side, .topsearch) { display: none; }
+  /* what the page lays out side by side for a wide window goes one under the other */
+  body.pdf-split :is(.today, .today-boards) { grid-template-columns: minmax(0, 1fr); }
+  body.pdf-split .urow-main { grid-template-columns: 10px minmax(0, 1fr) auto auto; gap: var(--s2); }
+  body.pdf-split .meter-wrap { display: none; }
+}
+@media (max-width: 899px) {
+  body.pdf-split .main { padding-bottom: calc(var(--pdf-h) + var(--tabs) + var(--s7)); }
+  body.pdf-split:has(.pdfview.at-half) .tabbar, body.pdf-split:has(.pdfview.at-half) .focusbar { display: none; }
+  body.pdf-split:has(.pdfview.at-half) .st-main { padding-bottom: var(--s2); }
+  body.pdf-split .toast { bottom: calc(var(--pdf-h) + var(--tabs) + var(--s5)); }
+}
 .pdf-bar { display: flex; align-items: center; gap: var(--s1); padding: 4px; margin: var(--s2) var(--s2) 0; border-radius: var(--radius-nav); min-width: 0; }
 .pdf-tabs { display: flex; gap: 4px; overflow-x: auto; min-width: 0; flex: 1; scrollbar-width: none; }
 .pdf-tab { display: inline-flex; align-items: center; flex: none; max-width: 260px; border-radius: var(--radius); background: var(--surface-2); }
 .pdf-tab > button:first-child { display: inline-flex; align-items: center; gap: var(--s2); min-height: 40px; padding: 0 var(--s1) 0 var(--s3); border: 0; background: none; color: var(--text); font: inherit; font-size: var(--t-xs); font-weight: 650; cursor: pointer; min-width: 0; }
-.pdf-tab > button[aria-selected="true"] { color: var(--text); }
-.pdf-tab:has(> button[aria-selected="true"]) { background: var(--pill); box-shadow: var(--shadow); }
+.pdfview .pdf-tab { background: rgb(255 255 255 / .12); }
+.pdfview .pdf-tab > button, .pdfview .pdf-bar > .iconbtn, .pdfview .pdf-tab .muted { color: #fff; }
+.pdfview .pdf-bar { background: rgb(255 255 255 / .1); border-color: transparent; box-shadow: none; }
+.pdfview .pdf-tab:has(> button[aria-pressed="true"]) :is(button, .muted) { color: var(--text); }
+.pdfview .pdf-tab:has(> button[aria-pressed="true"]) { background: var(--surface-solid); }
 .pdf-tab .icon { width: 15px; height: 15px; flex: none; }
 .pdf-tab-name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pdf-tab-x { display: grid; place-items: center; width: 32px; height: 40px; border: 0; background: none; color: var(--text-2); cursor: pointer; flex: none; }
 .pdf-tab-x .icon { width: 13px; height: 13px; }
 .pdf-bar > .iconbtn .icon { transform: none; }
-.pdf-tools { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 4px var(--s2); color: #fff; }
+.pdf-tools { display: flex; align-items: center; justify-content: center; gap: 2px; padding: 4px var(--s2); color: #fff; min-width: 0; }
 .pdf-tools .iconbtn { color: #fff; }
-.pdf-tools .iconbtn:first-child .icon { transform: rotate(180deg); }
-.pdf-tools .btn.plain { min-width: 36px; font-size: var(--t-m); color: #fff; }
+.pdf-tools .pdf-up .icon { transform: rotate(180deg); }
+.pdf-tools .btn.plain { display: inline-flex; align-items: center; justify-content: center; gap: var(--s1); min-width: 36px; min-height: 36px; padding: 0 var(--s2); font-size: var(--t-m); color: #fff; }
+.pdf-tools .btn.plain:disabled { opacity: 0.4; }
+.pdf-tools .iconbtn:hover, .pdf-tools .btn.plain:hover:not(:disabled) { background: rgb(255 255 255 / .14); }
+.pdf-zoom { display: inline-flex; align-items: center; margin: 0 var(--s1); border-radius: 999px; background: rgb(255 255 255 / .12); }
+.pdf-zoom .btn.num { min-width: 50px; padding: 0; font-size: var(--t-xs); }
+.pdf-tools .pdf-astext { font-size: var(--t-xs); white-space: nowrap; }
+.pdf-tools:not(.is-roomy) .pdf-astext span { display: none; }
+.pdf-astext b { font-size: var(--t-s); }
+.pdf-tools .btn.pdf-astext[aria-pressed="true"]:not(:disabled) { background: #fff; color: #10201a; }
 .pdf-at { min-width: 64px; text-align: center; font-size: var(--t-s); }
-.pdf-scroll { flex: 1; min-height: 0; overflow: auto; display: grid; justify-items: center; align-content: start; gap: var(--s3); padding: var(--s1) var(--s2) calc(var(--s7) + 64px); overscroll-behavior: contain; }
-.pdf-page { position: relative; background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35); }
-.pdf-page canvas { display: block; width: 100%; height: 100%; }
+.pdf-scroll { position: relative; flex: 1; min-height: 0; overflow: auto; display: grid; justify-items: safe center; align-content: start; gap: var(--s3); padding: var(--s1) var(--s2) calc(var(--s7) + 64px); overscroll-behavior: contain; touch-action: pan-x pan-y; overflow-anchor: none; }
+.pdf-scroll:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
+.pdf-page { --page-w: inherit; position: relative; width: var(--page-w); background: #fff; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.35); }
+.pdf-page > canvas { display: block; width: 100%; height: 100%; }
+/* Read as text: the page's words at a normal size, on Crux's own surface */
+.pdf-scroll.is-text { justify-items: center; overflow-x: hidden; }
+.pdf-page.is-text { width: 100%; max-width: 680px; min-height: 45vh; display: grid; align-content: start; gap: var(--s3); padding: var(--s4); border-radius: var(--radius); background: var(--surface-solid); color: var(--text); font-size: var(--t-m); line-height: 1.6; overflow-wrap: anywhere; }
+.pdf-page.is-text h3 { font-size: var(--t-xs); font-weight: 750; color: var(--text-2); }
+.pdf-page.is-text p { max-width: 68ch; margin: 0; }
+.pdf-page.is-text .btn { justify-self: start; padding-inline: 0; }
+.pdf-page.is-text[aria-busy="true"] { background: linear-gradient(90deg, var(--surface-2), var(--surface-solid)); }
+.pdf-lost { position: absolute; inset: 40px 0 auto; margin: 0; color: #333; text-align: center; font-size: var(--t-s); }
+.pdf-page.is-text mark { color: inherit; background: rgb(255 196 0 / .45); border-radius: 2px; }
+.pdf-slice canvas { display: block; width: 100%; height: auto; border-radius: var(--radius-s); background: #fff; }
+.pdf-textnote { max-width: 680px; margin: 0; padding: var(--s1) var(--s2); color: rgb(255 255 255 / .85); }
 .pdf-mark { position: absolute; z-index: 2; padding: 0; border: 0; border-radius: 2px; background: rgba(255, 210, 0, 0.38); mix-blend-mode: multiply; cursor: pointer; }
 .pdf-markmenu { position: fixed; z-index: 75; transform: translateX(-50%); display: flex; gap: 2px; padding: 4px; border-radius: 999px; box-shadow: var(--shadow); }
 .pdf-markmenu .btn { display: inline-flex; align-items: center; gap: var(--s1); min-height: 36px; font-size: var(--t-xs); }
 .pdf-markmenu .icon { width: 15px; height: 15px; }
+.pdf-loading .skeleton { width: min(600px, 80vw); max-width: 100%; height: 420px; }
 .pdf-loading { display: grid; justify-items: center; gap: var(--s2); padding-top: var(--s5); color: #fff; }
 .pdf-dock { position: fixed; z-index: 21; left: var(--nav-gap); right: var(--nav-gap); top: calc(var(--nav-gap) * 2 + var(--bar) + env(safe-area-inset-top)); padding: 4px; border-radius: var(--radius-nav); }
 body.pdf-open { overflow: hidden; }
@@ -767,13 +869,14 @@ body.pdf-open .pinbtn { z-index: 80; }
 .textLayer span.markedContent { top: 0; height: 0; }
 .textLayer ::selection { background: rgba(0, 100, 255, 0.28); }
 @media print { .pdfview, .pdf-dock { display: none !important; } }
-@media (max-width: 560px) { .pdf-tools .btn.plain { display: none; } }
 @media (min-width: 768px) {
-  .pdfview { left: calc(92px); }
   .pdf-dock { left: calc(92px + var(--s4)); right: auto; top: auto; bottom: var(--s4); max-width: min(720px, calc(100vw - 92px - 2 * var(--s4))); }
 }
 @media (min-width: 1100px) {
-  .pdfview { right: calc(300px + var(--s4) * 2); }
+  /* at full the notes column stays beside the file */
+  body:has(.notesbar) .pdfview.is-side.at-full:not([data-drag]) { right: calc(300px + var(--s4) * 2); width: calc(100vw - 92px - 300px - var(--s4) * 2); }
+  body:has(.notesbar.is-folded) .pdfview.is-side.at-full:not([data-drag]) { right: calc(56px + var(--s4) * 2); width: calc(100vw - 92px - 56px - var(--s4) * 2); }
+  body.in-study .pdfview.is-side.at-full:not([data-drag]) { right: 0; width: calc(100vw - 92px); }
   body:has(.notesbar) .pdf-dock { max-width: calc(100vw - 92px - 300px - 4 * var(--s4)); }
 }
 .pinbtn { padding: 0 4px; gap: 0; }
@@ -839,18 +942,15 @@ html[data-motion="off"] .aiwait-bar::after { animation: none; width: 100%; opaci
 html[data-motion="off"] .mini-live { animation: none; }
 
 /* the viewer's page box and Find */
-.pdf-tools { flex-wrap: wrap; }
-.pdf-goto { display: flex; align-items: center; gap: 4px; font-size: var(--t-s); }
+.pdf-goto { white-space: nowrap; display: flex; align-items: center; gap: 4px; font-size: var(--t-s); }
 .pdf-goto input { width: 52px; padding: 2px 6px; text-align: center; color: #fff; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .25); border-radius: 6px; font: inherit; }
-.pdf-goto .muted { color: rgb(255 255 255 / .7); }
-.pdf-find { display: flex; align-items: center; gap: 6px; margin-left: var(--s2); padding: 2px 8px; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .25); border-radius: 999px; }
-.pdf-find input { width: 150px; padding: 2px 0; color: #fff; background: none; border: 0; font: inherit; font-size: var(--t-s); }
+.pdf-find { display: flex; align-items: center; gap: 6px; margin-left: var(--s2); min-width: 0; padding: 2px 8px; background: rgb(255 255 255 / .12); border: 1px solid rgb(255 255 255 / .25); border-radius: 999px; }
+.pdf-find input { width: 150px; min-width: 0; padding: 2px 0; color: #fff; background: none; border: 0; font: inherit; font-size: var(--t-s); }
 .pdf-find input::placeholder, .pdf-goto input::placeholder { color: rgb(255 255 255 / .6); }
 .pdf-find input:focus { outline: none; }
 .pdf-find:focus-within { border-color: #fff; }
 .pdf-found { color: rgb(255 255 255 / .8); white-space: nowrap; }
 .textLayer span.pdf-hit { background: rgb(255 196 0 / .45); border-radius: 2px; }
-@media (max-width: 560px) { .pdf-find input { width: 96px; } }
 
 /* Practise: the question list beside the question (a drawer on phones) */
 .practise-layout { display: grid; gap: var(--s4); align-items: start; min-width: 0; }
@@ -885,11 +985,11 @@ html[data-motion="off"] .mini-live { animation: none; }
 .qbar-topic { font-size: var(--t-s); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .qbar .btn { padding-inline: var(--s2); font-size: var(--t-xs); } }
 @media (min-width: 1024px) {
-  .practise-layout { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
-  .qnav { position: sticky; top: var(--s4); max-height: calc(100vh - var(--s4) * 2); display: grid; grid-template-rows: auto 1fr; }
-  .qnav-toggle { display: none; }
-  .qnav-body, .qnav.is-open .qnav-body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--s3); min-height: 0; overflow: hidden; }
-  .qnav-list { max-height: none; min-height: 0; }
+  body:not(.pdf-split) .practise-layout { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
+  body:not(.pdf-split) .qnav { position: sticky; top: var(--s4); max-height: calc(100vh - var(--s4) * 2); display: grid; grid-template-rows: auto 1fr; }
+  body:not(.pdf-split) .qnav-toggle { display: none; }
+  body:not(.pdf-split) .qnav-body, body:not(.pdf-split) .qnav.is-open .qnav-body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--s3); min-height: 0; overflow: hidden; }
+  body:not(.pdf-split) .qnav-list { max-height: none; min-height: 0; }
 }
 .topic-notes .tn-part { display: grid; gap: var(--s1); padding-bottom: var(--s2); border-bottom: 1px solid var(--separator); }
 .tn-refs { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s2); }
@@ -1003,7 +1103,8 @@ button.chip:active, a.chip:active { transform: scale(.95); }
   .qsub li input[type="checkbox"] { width: 22px; height: 22px; }
   .chip, button.chip { min-height: 32px; }
   .segmented.small button { min-height: 40px; }
-  .pdf-tools .iconbtn, .pdf-goto input { min-height: 40px; }
+  .pdf-tools .iconbtn, .pdf-tools .btn.plain, .pdf-goto input { min-height: 40px; min-width: 40px; }
+  .is-flat .pdf-tools .iconbtn, .is-flat .pdf-tools .btn.plain, .is-flat .pdf-goto input { min-height: 38px; }
   .btn:hover, .iconbtn:hover, button.chip:hover { transform: none; box-shadow: none; } /* no stuck hover after a tap */
   .btn.primary:hover::after { transform: translateX(-120%); transition: none; }
 }
@@ -1013,7 +1114,7 @@ button.chip:active, a.chip:active { transform: scale(.95); }
   .urgent-list li .btn { flex: 1 1 100%; }
   .qbar { top: calc(var(--nav-gap) + var(--bar) + var(--s2) + env(safe-area-inset-top)); }
   .today-head h1 { font-size: var(--t-xl); }
-  .pdf-find { margin-left: 0; flex: 1 1 100%; }
+  .pdf-tools > .pdf-find { margin-left: 0; flex: 1; }
   .pdf-find input { width: 100%; }
 }
 
@@ -1043,19 +1144,19 @@ button.chip:active, a.chip:active { transform: scale(.95); }
   body:has(.notesbar.is-folded) .pdf-dock { max-width: calc(100vw - 92px - 56px - 4 * var(--s4)); }
 }
 @media (min-width: 1024px) {
-  .qnav-fold, .qnav-all { display: inline-grid; width: 36px; height: 36px; flex: none; color: var(--text-2); }
-  .qnav-all .icon { width: 16px; height: 16px; }
-  .qnav-fold .icon { width: 18px; height: 18px; transform: rotate(180deg); }
-  .practise-layout:has(.qnav.is-folded) { grid-template-columns: 56px minmax(0, 1fr); }
-  .qnav.is-folded { grid-template-rows: 1fr; }
-  .qnav.is-folded .qnav-body { display: none; }
-  .qnav.is-folded .qnav-rail { display: flex; }
+  body:not(.pdf-split) .qnav-fold, body:not(.pdf-split) .qnav-all { display: inline-grid; width: 36px; height: 36px; flex: none; color: var(--text-2); }
+  body:not(.pdf-split) .qnav-all .icon { width: 16px; height: 16px; }
+  body:not(.pdf-split) .qnav-fold .icon { width: 18px; height: 18px; transform: rotate(180deg); }
+  body:not(.pdf-split) .practise-layout:has(.qnav.is-folded) { grid-template-columns: 56px minmax(0, 1fr); }
+  body:not(.pdf-split) .qnav.is-folded { grid-template-rows: 1fr; }
+  body:not(.pdf-split) .qnav.is-folded .qnav-body { display: none; }
+  body:not(.pdf-split) .qnav.is-folded .qnav-rail { display: flex; }
   /* folded: hover or tab into the rail and the list pops out over the question, to pick another without unfolding */
-  .qnav.is-folded { overflow: visible; z-index: 6; } /* above the question bar */
-  .qnav.is-folded:hover .qnav-body, .qnav.is-folded:focus-within .qnav-body {
+  body:not(.pdf-split) .qnav.is-folded { overflow: visible; z-index: 6; } /* above the question bar */
+  body:not(.pdf-split) .qnav.is-folded:hover .qnav-body, body:not(.pdf-split) .qnav.is-folded:focus-within .qnav-body {
     display: grid; position: absolute; z-index: 20; top: 0; left: calc(100% - 6px); width: 340px; height: min(78vh, calc(100vh - var(--s4) * 2));
     background: var(--surface-solid); border: 1px solid var(--separator); border-radius: var(--radius-l); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.55); }
-  .qnav.is-folded .qnav-fold .icon { transform: none; }
+  body:not(.pdf-split) .qnav.is-folded .qnav-fold .icon { transform: none; }
 }
 /* no question open: the list is the page, its topics side by side */
 .practise-layout.is-browse { grid-template-columns: minmax(0, 1fr); }
@@ -1315,12 +1416,24 @@ body:has(.focusbar) .donebar { bottom: calc(14px + var(--tabs) + 8px + 10px + 60
 .md-fbd-check b { color: var(--text); }
 .md-fbd-miss { padding: var(--s2) var(--s3); border-left: 4px solid var(--bad); background: var(--surface-2); color: var(--text); }
 .md-fbd-reset { border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; min-height: 24px; }
-.md-fbd-controls { display: grid; gap: var(--s1) var(--s5); margin-top: var(--s2); }
-@media (min-width: 600px) { .md-fbd-controls { grid-template-columns: 1fr 1fr; } }
-.md-fbd-row { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-s); color: var(--text-2); min-height: 36px; }
-.md-fbd-label { width: 104px; flex: none; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
-.md-fbd-row input { flex: 1; min-width: 0; accent-color: var(--accent); }
-.md-fbd-row output { width: 64px; flex: none; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
+/* the slider's own look comes with it (tutor/src/lib/slider/css.ts); these are the names it uses for our colours */
+.md-fbd-controls { --foreground: var(--text); --card: var(--surface-solid); --muted-foreground: var(--text-2); --border: var(--separator);
+  max-width: 36rem; margin: var(--s3) auto 0; }
+.md-fbd-controls .cs-step:hover, .md-fbd-controls .cs-mark:hover { background: var(--surface-2); }
+.md-cut { margin: 0 0 var(--s4); --foreground: var(--text); --background: var(--surface-solid); --card: var(--surface-solid); --muted-foreground: var(--text-2); --border: var(--separator);
+  --primary: var(--accent); --primary-foreground: var(--on-accent); --destructive: var(--bad); text-align: center; }
+.md-cut > div { --accent: var(--surface-2); text-align: left; }
+.md-fbd-reveal { border: 0; background: none; color: var(--link); font: inherit; text-decoration: underline; cursor: pointer; min-height: 28px; }
+.md-fbd-hint { border-left: 3px solid var(--a2); padding: 2px 0 2px var(--s3); }
+.md-fbd-hint p { margin: 0; font-size: var(--t-s); color: var(--text); }
+.md-fbd-hint p:first-child { font-size: var(--t-xs); font-weight: 600; color: var(--text-2); }
+.md-fbd-hint button { margin-left: var(--s2); min-height: 28px; border: 0; background: none; color: var(--text-2); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.md-fbd-hint button:hover { color: var(--text); }
+.md-fbd-more summary { padding: var(--s2) 0; font-size: var(--t-s); color: var(--text-2); cursor: pointer; }
+.md-fbd-results { display: grid; grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr)); gap: var(--s2) var(--s4); margin: var(--s2) 0 0; padding-top: var(--s3); border-top: 1px solid var(--separator); }
+.md-fbd-results dt { font-size: var(--t-xs); color: var(--text-2); }
+.md-fbd-results dd { margin: 0; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.md-fbd-results .was { min-height: 1.2em; font-size: var(--t-xs); font-weight: 400; color: var(--text-2); }
 .md-fbd-error { padding: var(--s3) var(--s4); border-left: 4px solid var(--bad); background: var(--surface-2); display: grid; gap: var(--s2); margin-bottom: var(--s3); }
 .md-fbd-error p { margin: 0; }
 .sess-holder { display: contents; }
@@ -1523,3 +1636,10 @@ h3.srcs-block { font-size: 15px; margin-top: var(--s4); white-space: normal; }
 .md-fbd-play:hover { background: var(--surface-2); }
 .md-fbd-play:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .md-fbd-play[aria-pressed="true"] { border-color: var(--accent); }
+
+/* ---- Trial note, "Can you do this one?", the room's question, strengths, after an exam ---- */
+.skills { --foreground: var(--text); --card: var(--surface-solid); --muted-foreground: var(--text-2); }
+.after-exam { display: grid; gap: var(--s4); }
+.after-exam .segmented { justify-self: stretch; }
+.try-card .qbox-text { max-height: 40vh; overflow-y: auto; }
+.try-card select { flex: none; max-width: 40%; }

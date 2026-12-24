@@ -69,7 +69,7 @@ function PinButton({ onPin, onAsk }) {
   }, []);
   if (!at) return null;
   const done = () => { window.getSelection()?.removeAllRanges(); setAt(null); };
-  const inPdf = (at.range.commonAncestorContainer.nodeType === 1 ? at.range.commonAncestorContainer : at.range.commonAncestorContainer.parentElement)?.closest('.pdf-page');
+  const inPdf = (at.range.commonAncestorContainer.nodeType === 1 ? at.range.commonAncestorContainer : at.range.commonAncestorContainer.parentElement)?.closest('.pdf-page:not(.is-text)'); // a highlight needs the page itself, not its words
   return (
     <span className="pinbtn glass" style={{ left: at.x, top: at.y }} onMouseDown={(e) => e.preventDefault()}>
       <button type="button" onClick={() => { onPin(at.range); done(); }}><Icon name="pin" /> Pin to notes</button>

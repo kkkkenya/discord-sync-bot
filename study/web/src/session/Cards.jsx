@@ -1,13 +1,14 @@
 import { useMemo, useState } from 'react';
 import Markdown from '../md/Markdown.jsx';
 import { repairLatex } from '../../../tutor/src/src/core/math-delims.ts';
-import { questionFigureSvg } from '../../../tutor/src/lib/mechanics/question-figure.ts';
+import { askedText, questionFigureSvg } from '../../../tutor/src/lib/mechanics/question-figure.ts';
 
 // tool text from the model: LaTeX eaten by JSON escapes put back (fixplan-j §15)
 const fix = (s) => (typeof s === 'string' ? repairLatex(s) : s);
 // a question's figure (hand-drawn SVG or a figure spec Crux draws) as an image, so model SVG can never run script
-function QuestionFigure({ figure }) {
-  const svg = typeof figure === 'string' ? questionFigureSvg(figure) : null;
+// solved: the question is answered, so the figure may show the values Crux worked out
+function QuestionFigure({ figure, solved = false }) {
+  const svg = typeof figure === 'string' ? questionFigureSvg(figure, solved) : null;
   if (!svg) return null;
   return <img className="sess-qfig" alt="Figure for this question" src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`} />;
 }
@@ -54,7 +55,7 @@ export function QuestionCard({ pending, onAnswer, onSkip, disabled }) {
   return (
     <section className="sess-card sess-question" aria-label="Question for you">
       <p className="sess-eyebrow">{TITLES[tool] || 'Question'}</p>
-      <Markdown text={fix(qd.question)} className="sess-qtext" />
+      <Markdown text={askedText(fix(qd.question))} className="sess-qtext" />
       <QuestionFigure figure={input?.figure} />
       {qd.context && <Markdown text={fix(qd.context)} className="sess-qmore" />}
       {text ? (
@@ -119,6 +120,7 @@ export function AnsweredCard({ part }) {
         {verdict && <span className={`chip ${verdict}`}>{a.dontKnow ? 'Not known' : a.correct ? 'Correct' : 'Not quite'}</span>}
       </p>
       <Markdown text={fix(a.questionText)} className="sess-qtext" />
+      <QuestionFigure figure={part.input?.figure} solved />
       <div className="sess-mine"><span className="row-sub">You said</span>{picked ? <Markdown text={fix(mine)} className="sess-picked" /> : <span className="sess-pre">{mine}</span>}</div>
       {a.kind === 'quiz' && a.explanation && (predict
         ? <details className="sess-why"><summary>Why</summary><Markdown text={fix(a.explanation)} /></details>
@@ -135,7 +137,7 @@ export function ProblemCard({ part }) {
   return (
     <section className="sess-card sess-problem" aria-label="Problem">
       <p className="sess-eyebrow">Problem</p>
-      <Markdown text={fix(statement)} />
+      <Markdown text={askedText(fix(statement))} />
       {reference.trim() && <details className="sess-why"><summary>Reference</summary><Markdown text={fix(reference)} /></details>}
     </section>
   );

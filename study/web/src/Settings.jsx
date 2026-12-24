@@ -8,11 +8,13 @@ import ImportNotes from './ImportNotes.jsx';
 import { InstallCard } from './Install.jsx';
 import { KEEP_CHOICES, keptPages, memoryUse, setKeptPages } from './keep.js';
 import { getLook, setLook } from './look.js';
+import { trialView } from '../../tutor/src/lib/crux-trial.ts';
 import PlanStars, { planName } from './PlanStars.jsx';
 
 
 // Settings: a full-screen sheet on phones, a side panel from 768px. Esc or the scrim closes it.
 export default function Settings({ s, user, unit, refresh, notify, onClose, onProblem }) {
+  const trial = trialView(user);
   const box = useRef(null);
   useDialog(box, onClose);
   useEffect(() => {
@@ -82,7 +84,7 @@ export default function Settings({ s, user, unit, refresh, notify, onClose, onPr
           </div>
           <label className="field">Wallpaper
             <select value={look.wp} onChange={(e) => setLookState(setLook({ wp: e.target.value }))}>
-              <option value="auto">Lagoon when light, Ember when dark</option>
+              <option value="auto">Crux green: the usual one</option>
               <option value="lagoon">Lagoon: light on water</option>
               <option value="ember">Ember: paper and rising flecks</option>
               <option value="dusk">Dusk: stars and a slow haze</option>
@@ -117,7 +119,7 @@ export default function Settings({ s, user, unit, refresh, notify, onClose, onPr
           {user && (
             <div className="plan-line">
               <PlanStars tier={user.tier} />
-              <span><b>{user.name}</b><span className="row-sub">{planName(user.tier)} plan{user.tier === 'trial' ? ' · free trial' : ''}</span></span>
+              <span><b>{user.name}</b><span className="row-sub">{planName(user.tier)} plan{user.tier === 'trial' ? ` · free trial${trial ? `, ends ${trial.when}` : ''}` : ''}</span></span>
             </div>
           )}
           <div className="actions start">

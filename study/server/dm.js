@@ -144,6 +144,7 @@ async function fetchMedia(att) {
 
 // The reply to a checked answer, typed or photographed.
 function checkedText(out, unit) {
+  if (out.verdict === 'unsure') return `**Crux can't mark this one.** Its two solvers disagree: **${out.answers.join('** and **')}**. ${out.note}`;
   const key = `Key: **${out.key.answer}** (${KEY_LABEL[out.key.source]})`;
   const read = out.read ? `_From your photo: final answer **${out.read.finalAnswer}**, ${out.read.steps.length} step${out.read.steps.length === 1 ? '' : 's'} read._\n` : '';
   if (out.verdict === 'right') return [`${read}✓ **Matches the key.** ${key}`, out.assumedUnit ? '_One of the two had no unit, so the numbers were compared as they are._' : '', `Another one: \`mark ${unit}\`.`].filter(Boolean).join('\n');

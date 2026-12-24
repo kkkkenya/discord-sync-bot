@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { MODES, PUBLIC_ROOMS, clock, end, leaveRoom, pause, reset, setPlan, start, switchMode, useOthers, useTick, view } from './focus-store.js';
 import { joinCode, leaveHosted, roomView, useHostedRoom } from './room-store.js';
 import { HostedRoom, Ring, RoomsLobby } from './Rooms.jsx';
+import { RoomQuestion } from './TodayExtras.jsx';
 import { Icon } from './icons.jsx';
 import { href } from './route.js';
 
@@ -24,7 +25,7 @@ export function Together({ count, label, none = 'Just you right now.' }) {
 
 // The Focus page: your own timer, or a room (fixplan-f): a public room on the clock, or a hosted room joined with a
 // code. Shows how many are focusing.
-export default function Focus({ s, unit, invite = '' }) {
+export default function Focus({ s, unit, go, invite = '' }) {
   const st = useTick();
   const hosted = useHostedRoom();
   const [tab, setTab] = useState(invite || st.room || hosted.notice ? 'rooms' : 'own');
@@ -84,6 +85,7 @@ export default function Focus({ s, unit, invite = '' }) {
           )}
         </section>
       )}
+      {room && <RoomQuestion room={room} unit={unit} go={go} onBreak={v.mode !== 'focus'} />}
       {own && (
         <div className="card">
           <label className="field">Block lengths

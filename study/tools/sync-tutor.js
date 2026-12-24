@@ -26,7 +26,7 @@ export const SYNC_LIST = [
   'src/agent/tools/plan.ts', 'src/agent/tools/probe.ts', 'src/agent/tools/practice.ts', 'src/agent/tools/heal.ts',
   'src/agent/tools/mermaid-plan.ts', 'src/agent/tools/figure-spec.ts',
   'src/server/turn-service.ts', 'src/server/pi/ui-stream.ts', 'src/server/pi/call-ids.ts',
-  'lib/mechanics',
+  'lib/mechanics', 'lib/slider', 'components/lesson-slider.tsx', 'components/truss-cut.tsx', 'components/figure-check.tsx', 'lib/skills', 'components/skill-chart.tsx', 'lib/pdf-view', 'lib/crux-trial.ts',
   // Added by U1: imports the copy needs (pure, no fs).
   'src/core/chains.ts', 'src/core/value-debris.ts', 'src/core/calibration.ts', 'src/core/compaction.ts', 'lib/code/cases.ts',
   // The context sidebar's reference matching (pure).

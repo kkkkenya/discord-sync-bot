@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import Strengths from './Strengths.jsx';
 import { Activity, Contributors } from './Activity.jsx';
 
 const ago = (today, day) => {
@@ -22,6 +23,7 @@ export default function Insights({ s, go, deeper }) {
   return (
     <>
       <Activity s={s} />
+      <Strengths s={s} />
       <div>
         <h2 className="list-title">Fix first</h2>
         {!d.weakspots.length ? (

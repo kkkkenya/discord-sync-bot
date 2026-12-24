@@ -31,9 +31,16 @@ export function withModel(via, name, fn) {
 }
 const pin = () => pinned.getStore();
 
+// One provider and no other for every call inside fn: a second opinion must not come from the same model as the first
+// (second-solve.js), so there is no switch to the other one when it fails.
+const only = new AsyncLocalStorage();
+export const onlyProvider = (p, fn) => only.run(p, fn);
+export const bothReady = () => !pin() && !localClaude() && PROVIDERS.every((p) => process.env[KEYS[p]]) && deepseekFor();
+
 export const provider = () => {
   if (pin()) return pin().via;
   if (localClaude()) return 'claude-code';
+  if (only.getStore()) return only.getStore();
   const p = data?.settings?.aiProvider || process.env.AI_PROVIDER || 'deepseek';
   return p === 'deepseek' && !deepseekFor() ? 'gemini' : p;
 };
@@ -47,7 +54,9 @@ export const CAN = { gemini: { image: true, audio: true }, deepseek: { image: fa
 // A photo or a recording goes to Gemini when the student's provider can't read it (mediaProvider).
 const mediaProvider = (p, kinds) => (kinds.every((k) => CAN[p]?.[k]) ? p : p !== 'claude-code' && !pin() && process.env.GEMINI_API_KEY ? 'gemini' : p);
 export const canRead = (kind) => aiReady() && Boolean(CAN[mediaProvider(provider(), [kind])]?.[kind]);
-const model = () => { const m = pin()?.name || process.env.AI_MODEL || MODELS[provider()]; return GEMINI_OLD[m] || m; };
+const model = () => { const m = pin()?.name || (only.getStore() ? '' : process.env.AI_MODEL) || MODELS[provider()]; return GEMINI_OLD[m] || m; };
+// DeepSeek asked in Gemini's place needs its own model's name, not the one the student picked
+const deepseekModel = () => (provider() === 'deepseek' ? model() : MODELS.deepseek);
 // The model behind the next call, as stored with a shared solution ('opus', 'gemini-3.8-flash').
 export const modelInUse = () => (provider() === 'claude-code' ? (pin()?.name || process.env.CRUX_CLAUDE_MODEL || 'sonnet') : model());
 
@@ -190,7 +199,7 @@ async function deepseekCall(schema, system, content, maxTokens) {
       r = await fetchWithTimeout('https://api.deepseek.com/chat/completions', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.DEEPSEEK_API_KEY}` },
-        body: JSON.stringify({ model: model(), messages, response_format: { type: 'json_object' }, max_tokens: maxTokens, temperature: 0.1 }),
+        body: JSON.stringify({ model: deepseekModel(), messages, response_format: { type: 'json_object' }, max_tokens: maxTokens, temperature: 0.1 }),
       }, waitFor(maxTokens));
       text = await r.text();
     } catch (e) {
@@ -302,7 +311,7 @@ async function answer(p, schema, system, content, maxTokens, media) {
     if (pin() || p === 'claude-code' || !e.ai) throw e;
     let c = classify(e.ai, { model: NAMES[p] });
     logAiError(`ai ${p}`, e);
-    const other = PROVIDERS.find((q) => q !== p && process.env[KEYS[q]] && (q !== 'deepseek' || deepseekFor()) && media.every((m) => CAN[q][m.mime.startsWith('audio/') ? 'audio' : 'image']));
+    const other = !only.getStore() && PROVIDERS.find((q) => q !== p && process.env[KEYS[q]] && (q !== 'deepseek' || deepseekFor()) && media.every((m) => CAN[q][m.mime.startsWith('audio/') ? 'audio' : 'image']));
     if (c.switch && other) {
       try {
         const out = await callOne(other, schema, system, content, maxTokens, media);

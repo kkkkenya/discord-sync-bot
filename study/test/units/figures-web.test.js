@@ -51,8 +51,8 @@ test('the turn route passes the session row\'s unit to the turn', () => {
 });
 
 test('figure slider labels wrap instead of being cut off ("Compression ratio r" must stay readable)', () => {
-  const css = readFileSync(`${STUDY}web/src/styles.css`, 'utf8');
-  const rule = css.match(/\.md-fbd-label\s*\{([^}]*)\}/)?.[1] ?? '';
-  assert.ok(rule, 'the .md-fbd-label rule exists');
+  const css = readFileSync(`${STUDY}tutor/src/lib/slider/css.ts`, 'utf8');
+  const rule = css.match(/\.cs-name\s*\{([^}]*)\}/)?.[1] ?? '';
+  assert.ok(rule, 'the .cs-name rule exists');
   assert.doesNotMatch(rule, /ellipsis|nowrap/);
 });

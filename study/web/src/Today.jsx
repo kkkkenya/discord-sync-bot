@@ -4,6 +4,7 @@ import { Icon } from './icons.jsx';
 import { InstallNote } from './Install.jsx';
 import { href, unitSlug } from './route.js';
 import { nextPlanStep, startPlanStep } from './StudyPlan.jsx';
+import { StudyTonight, TrialNote, TryQuestion } from './TodayExtras.jsx';
 import { useState } from 'react';
 
 const daysText = (p) => (p.days == null ? 'TBA' : p.days < 0 ? 'Passed' : p.days === 0 ? 'Today' : `${p.days} day${p.days === 1 ? '' : 's'}`);
@@ -48,6 +49,7 @@ export default function Today({ s, go, refresh, notify, user }) {
           <p className="num">{dateText(s.today)} · {week ? `${week} unit${week === 1 ? '' : 's'} with a paper this week` : 'No papers this week'}</p>
         </div>
       </header>
+      <TrialNote user={user} />
       <InstallNote notify={notify} />
       {board.urgent.length > 0 && (
         <section className="card urgent" aria-labelledby="urgent-title">
@@ -92,6 +94,8 @@ export default function Today({ s, go, refresh, notify, user }) {
           </section>
         </div>
       )}
+      <StudyTonight />
+      <TryQuestion go={go} />
       {[...(step && first ? [first] : []), ...rest].length > 0 && (
         <div>
           <h2 className="list-title">After that</h2>

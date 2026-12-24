@@ -49,6 +49,10 @@ export const LIMITS = {
   ask: { trial: 5, basic: 5, premium: 5, vvip: 5, owner: Infinity },
   // intake model calls, plans made or not: the owner pays (INTAKE.callsPerDay)
   intake: { trial: 9, basic: 9, premium: 9, vvip: 9, owner: 9 },
+  // second solves (second-solve.js): both model families answer before anyone is marked against an AI key
+  verify: { trial: 5, basic: 5, premium: 15, vvip: 30, owner: Infinity },
+  // "This looks wrong": each can be a DM to the owner
+  report: { trial: 10, basic: 10, premium: 10, vvip: 10, owner: Infinity },
   // hints shown to the whole class
   hint: { trial: 10, basic: 10, premium: 10, vvip: 10, owner: Infinity },
   // new tutor sessions, each a stored row of up to 2 MB

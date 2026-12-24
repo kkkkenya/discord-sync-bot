@@ -7,7 +7,7 @@ const read = (k, d) => { try { return localStorage.getItem(k) || d; } catch { re
 const lowPower = () => navigator.connection?.saveData || (navigator.deviceMemory && navigator.deviceMemory <= 2);
 
 export const getLook = () => ({ wp: read('crux-wp', 'auto'), motion: read('crux-motion', lowPower() ? 'off' : 'on'), theme: read('crux-theme', 'system') });
-const BAR = { light: '#eef2ee', dark: '#120e0c' }; // the phone's status bar colour (index.html theme-color)
+const BAR = { light: '#edf4ef', dark: '#0a1310' }; // the phone's status bar colour (index.html theme-color)
 
 export function applyLook(look = getLook()) {
   const html = document.documentElement;

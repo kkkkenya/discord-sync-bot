@@ -86,7 +86,7 @@ test('Broke here refuses a step that is not a checkpoint, an unknown mistake typ
   const right = data.attempts.at(-1);
   assert.equal(right.verdict, 'right');
   assert.throws(() => markBroke({ id: right.id, step: 1, errorType: 'units' }), /no broken step/);
-  assert.throws(() => flagCheckpoint({ id: right.id }), /nothing to dispute/);
+  // a right answer can be disputed: a student can match a wrong key (trust.test.js)
 });
 
 test('"This checkpoint looks wrong" saves the flag, holds nothing against you, and forgets an AI key', async () => {

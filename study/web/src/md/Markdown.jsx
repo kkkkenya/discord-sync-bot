@@ -1,6 +1,10 @@
 import { memo, useLayoutEffect, useMemo, useRef } from 'react';
+import { createRoot } from 'react-dom/client';
 import 'katex/dist/katex.min.css';
-import { renderMarkdown, showFbd, fbdCaption, esc } from './render.js';
+import { FigureCheck } from '../../../tutor/src/components/figure-check.tsx';
+import { TrussCut } from '../../../tutor/src/components/truss-cut.tsx';
+import FigureSliders from './FigureSliders.jsx';
+import { renderMarkdown, showFbd, fbdCaption, cuttable, esc } from './render.js';
 
 // Renders tutor text from renderMarkdown, then finishes the parts a string cannot do: Mermaid drawn to SVG (mermaid is
 // imported only when a message has one), Copy buttons on code, and sliders under the figures. Text stays selectable.
@@ -34,87 +38,75 @@ const copyText = async (text) => {
 };
 export { copyText };
 
-const fmt = (n, step) => n.toFixed(Math.max(0, Math.min(4, Math.ceil(-Math.log10(step || 1)))));
-
-// Play / Pause for a playable control (a crank angle): one sweep of its range takes SWEEP_MS, about 24 frames a second,
-// wrapping at the end. Stops when paused or when the figure leaves the page.
-const SWEEP_MS = 4000;
-function playButton(c, get, set, fig) {
-  const btn = document.createElement('button');
-  btn.type = 'button';
-  btn.className = 'md-fbd-play';
-  let raf = 0;
-  const show = (on) => {
-    btn.textContent = on ? 'Pause' : 'Play';
-    btn.setAttribute('aria-pressed', String(on));
-    btn.setAttribute('aria-label', `${on ? 'Pause' : 'Play'} ${c.label}`);
+// Method of sections for the student (truss-cut.tsx, the Harness's own file). The solved figure would give the answer
+// away, so the tool takes its place: at once for a practice truss, from a button under any other.
+function addCut(fig) {
+  const truss = fig.dataset.cut ? null : cuttable(fig.dataset.spec);
+  if (!truss) return null;
+  fig.dataset.cut = '1';
+  const asked = 'asked' in fig.dataset;
+  const box = document.createElement('div');
+  box.className = 'md-cut';
+  fig.after(box);
+  const root = createRoot(box);
+  const open = (solved = false) => {
+    fig.hidden = true;
+    root.render(<div><TrussCut key="cut" spec={truss} onSolved={() => asked && open(true)} closeLabel={asked ? 'See every force' : undefined}
+      onClose={!asked || solved ? () => (asked ? reveal(fig) : close()) : undefined} /></div>);
   };
-  const stop = () => { cancelAnimationFrame(raf); raf = 0; show(false); };
-  btn.addEventListener('click', () => {
-    if (raf) { stop(); return; }
-    let last = performance.now();
-    const tick = (now) => {
-      if (!fig.isConnected) { stop(); return; }
-      if (now - last >= 40) {
-        const raw = get() + ((c.max - c.min) * (now - last)) / SWEEP_MS;
-        set(Math.round((raw > c.max ? c.min + (raw - c.max) : raw) / c.step) * c.step);
-        last = now;
-      }
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    show(true);
-  });
-  show(false);
-  return btn;
+  const close = () => {
+    fig.hidden = false;
+    root.render(<button type="button" className="btn md-cut-open" onClick={() => open()}>Cut it yourself</button>);
+  };
+  if (asked) open(); else close();
+  return () => queueMicrotask(() => root.unmount());
 }
 
-// sliders under a drawn figure: moving one re-solves and redraws in the browser, no model call
+// Under any other practice figure: a box for each value it holds back, checked against the solver.
+function addCheck(fig) {
+  if (!('asked' in fig.dataset) || fig.dataset.cut) return null;
+  fig.dataset.cut = '1';
+  const box = document.createElement('div');
+  box.className = 'md-cut';
+  fig.after(box);
+  fig.querySelector('figcaption').innerHTML = '';
+  const root = createRoot(box);
+  root.render(<div><FigureCheck spec={fig.dataset.spec} onReveal={() => reveal(fig)} /></div>);
+  return () => queueMicrotask(() => root.unmount());
+}
+
+// the solved figure in place of a practice one
+function reveal(fig) {
+  const raw = JSON.parse(fig.dataset.spec);
+  const spec = JSON.stringify({ ...raw, practice: false });
+  const f = showFbd(spec);
+  if (!f.ok) return;
+  fig.dataset.spec = spec;
+  delete fig.dataset.asked;
+  fig.hidden = false;
+  fig.nextElementSibling?.classList.contains('md-cut') && (fig.nextElementSibling.hidden = true);
+  fig.querySelector('.md-fbd-fig').innerHTML = f.svg;
+  fig.querySelector('figcaption').innerHTML = fbdCaption(f);
+}
+
+// sliders under a drawn figure (FigureSliders.jsx); returns what takes them away again
 function addSliders(fig) {
-  if (fig.dataset.live) return;
-  const spec = fig.dataset.spec;
+  if (fig.dataset.live || 'asked' in fig.dataset) return null;
+  const { spec } = fig.dataset;
   const first = showFbd(spec);
-  if (!first.ok || !first.controls.length) return;
+  if (!first.ok || !first.controls.length) return null;
   fig.dataset.live = '1';
   const holder = fig.querySelector('.md-fbd-fig');
   const cap = fig.querySelector('figcaption');
   const box = document.createElement('div');
   box.className = 'md-fbd-controls';
-  const values = {};
-  const redraw = () => {
-    const f = showFbd(spec, values, `fbdlive${Math.random().toString(36).slice(2, 7)}`);
-    if (!f.ok) { cap.insertAdjacentHTML('afterbegin', `<p class="md-fbd-note" role="alert">${esc("This setting can't be solved. Showing the last figure that could.")}</p>`); return; }
-    cap.querySelectorAll('[role="alert"]').forEach((n) => n.remove());
-    holder.innerHTML = f.svg;
-    cap.innerHTML = fbdCaption(f, Object.keys(values).length > 0);
-  };
-  first.controls.forEach((c) => {
-    const row = document.createElement('label');
-    row.className = 'md-fbd-row';
-    row.innerHTML = `<span class="md-fbd-label">${esc(c.label)}</span><input type="range" min="${c.min}" max="${c.max}" step="${c.step}" value="${c.value}" aria-label="${esc(c.label)}"><output>${c.multiplier ? '×' : ''}${fmt(c.value, c.step)}${c.multiplier ? '' : esc(` ${c.unit}`.trimEnd())}</output>`;
-    const input = row.querySelector('input');
-    const out = row.querySelector('output');
-    const set = (v) => {
-      values[c.key] = v;
-      input.value = v;
-      out.textContent = `${c.multiplier ? '×' : ''}${fmt(v, c.step)}${c.multiplier ? '' : ` ${c.unit}`.trimEnd()}`;
-      redraw();
-    };
-    input.addEventListener('input', () => set(Number(input.value)));
-    box.appendChild(row);
-    if (c.play) box.appendChild(playButton(c, () => values[c.key] ?? c.value, set, fig));
-  });
-  cap.addEventListener('click', (e) => {
-    if (!e.target.closest('.md-fbd-reset')) return;
-    Object.keys(values).forEach((k) => delete values[k]);
-    box.querySelectorAll('.md-fbd-row').forEach((row, i) => {
-      const c = first.controls[i];
-      row.querySelector('input').value = c.value;
-      row.querySelector('output').textContent = `${c.multiplier ? '×' : ''}${fmt(c.value, c.step)}${c.multiplier ? '' : ` ${c.unit}`.trimEnd()}`;
-    });
-    redraw();
-  });
   fig.insertBefore(box, cap);
+  let reset = () => {};
+  cap.addEventListener('click', (e) => { if (e.target.closest('.md-fbd-reset')) reset(); });
+  const root = createRoot(box);
+  root.render(<FigureSliders spec={spec} bindReset={(f) => { reset = f; }}
+    onFigure={(f, moved) => { holder.innerHTML = f.svg; cap.innerHTML = fbdCaption(f, moved); }} />);
+  return () => queueMicrotask(() => root.unmount()); // React does not allow it in the middle of its own render
 }
 
 function Markdown({ text, streaming = false, className = '' }) {
@@ -122,8 +114,9 @@ function Markdown({ text, streaming = false, className = '' }) {
   const root = useRef(null);
   useLayoutEffect(() => {
     const el = root.current;
-    if (!el) return;
-    el.querySelectorAll('figure.md-fbd').forEach(addSliders);
+    if (!el) return undefined;
+    const figs = [...el.querySelectorAll('figure.md-fbd')];
+    const undo = [...figs.map(addSliders), ...figs.map(addCut), ...figs.map(addCheck)].filter(Boolean);
     el.querySelectorAll('.md-mermaid').forEach((box) => {
       const src = box.dataset.src;
       const put = (svg) => { box.innerHTML = svg; box.classList.add('drawn'); };
@@ -134,8 +127,11 @@ function Markdown({ text, streaming = false, className = '' }) {
         box.insertAdjacentHTML('beforeend', '<p class="md-note">This diagram could not be drawn. Here is its text.</p>');
       });
     });
+    return () => undo.forEach((f) => f());
   }, [html]);
   const onClick = async (e) => {
+    const show = e.target.closest('.md-fbd-reveal');
+    if (show) { reveal(show.closest('figure')); return; }
     const b = e.target.closest('.md-copy');
     if (!b) return;
     const code = b.parentElement.querySelector('code');

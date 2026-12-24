@@ -8,13 +8,17 @@ import { compareAnswers } from './answer.js';
 import { aiReady, canRead, modelInUse, provider } from './ai.js';
 import { compareWorking, explainProgram, explainSolution, explainSolutions, followUp, readWorking, solveWithCheckpoints } from './brain.js';
 import { isProgramming, stripComments, taughtNames, untaught } from './taught.js';
-import { ERROR_TYPES } from './defs.js';
+import { ERROR_TYPES, GOLD } from './defs.js';
 import { contextFor, library } from './ingest.js';
 import { paperInfo, sheetNo } from './predict.js';
-import { rank, sameAnswer, strong } from './gold.js';
+import { answerParts, rank, sameAnswer, strong } from './gold.js';
+import { solvePair } from './second-solve.js';
+import { schemeHas, solutionTrust, trustOf } from './trust.js';
 import { checkTruss } from './diagram-check.js';
 import { flagSolution, shareSolution, sharedSolution } from './shared.js';
-import { add, data, patch, save } from './store.js';
+import { add, data, patch, requestScope, save } from './store.js';
+import { bump } from './usage.js';
+import { dm } from '../../lib/discord.js';
 import { checkMedia, saveUpload } from './uploads.js';
 import { aboutStudent } from './learner-store.js';
 import { nairobiDay } from './plan.js';
@@ -22,7 +26,9 @@ import { reviewsToday } from './review-store.js';
 import { fromFile } from './weakspots.js';
 
 const bad = (message, status = 400) => Object.assign(new Error(message), { status });
-const SCHEME_WORDS = /mark(?:ing)?[\s_-]*scheme|solutions?|memo|answers?/i;
+const SCHEME_WORDS = /mark(?:ing)?[\s_-]*scheme|solutions?|memo|answers?/i; // in a file's name
+// at the top of the paper itself: "Answer ALL questions" is on every exam, so 'answer' alone proves nothing
+const SCHEME_HEADING = /mark(?:ing)?[\s_-]*scheme|(?:model|suggested|worked)\s+(?:answers?|solutions?)|memorandum/i;
 const ERROR_IDS = ERROR_TYPES.map((e) => e.id);
 export const KEY_LABEL = { you: 'your answer key', sheet: 'given on the tutorial sheet', scheme: 'from the marking scheme', ai: 'AI-solved: verify', agreed: 'two solvers agree', strong: 'solved once, not double-checked' };
 
@@ -30,12 +36,14 @@ export const KEY_LABEL = { you: 'your answer key', sheet: 'given on the tutorial
 // answer key a student typed.
 const shareable = (row) => Boolean(row?.fileId) && !String(row.fileId).startsWith('paste-');
 const classGet = { get: sharedSolution };
+// Reported by enough students: not served again until it is solved afresh (gold.js shouldReplace) or checked.
+const withdrawn = (g) => (g?.flagged || 0) >= GOLD.flagsToReplace;
 // A classmate-shared solution as this student's key, when it is worth more than their own AI solve: checked
 // (agreed or key) or made by a strong model. Its source names the level, so every label (app, bot, pack) shows it.
 const SOURCE_OF_LEVEL = { key: 'sheet', agreed: 'agreed', single: 'strong' };
 function classKey(g, subs, fallbackSub) {
-  if (!g?.answer || !(rank(g.level) > 0 || strong(g.model))) return null;
-  return { answer: g.answer, source: SOURCE_OF_LEVEL[g.level] || 'strong', level: g.level, fromClass: true, checkpoints: tidy(g.checkpoints, subs, fallbackSub) };
+  if (!g?.answer || withdrawn(g) || !(rank(g.level) > 0 || strong(g.model))) return null;
+  return { answer: g.answer, source: SOURCE_OF_LEVEL[g.level] || 'strong', level: g.level, fromClass: true, ...(g.flagged > 0 && { reported: g.flagged }), checkpoints: tidy(g.checkpoints, subs, fallbackSub) };
 }
 
 // Marking-scheme text for a past-paper question: the paper's own file when it says it is a solution, else a library
@@ -45,7 +53,7 @@ export function schemeFor(row, files = library.files) {
   if (!row?.fileId) return null;
   const entries = Object.entries(files).filter(([, e]) => e.unit === row.unit && e.text);
   const own = files[row.fileId];
-  if (own?.text && SCHEME_WORDS.test(own.text.slice(0, 400))) return { name: own.name, text: own.text.slice(0, 12000) };
+  if (own?.text && (SCHEME_WORDS.test(own.name) || SCHEME_HEADING.test(own.text.slice(0, 400)))) return { name: own.name, text: own.text.slice(0, 12000) };
   const hit = entries.find(([id, e]) => id !== row.fileId && SCHEME_WORDS.test(e.name)
     && (!row.year || paperInfo(e.name).year === row.year) && paperInfo(e.name).type === row.type
     && (row.type !== 'Tutorial' || sheetNo(e.name) === sheetNo(row.source)));
@@ -63,10 +71,33 @@ export function tidy(checkpoints, subs, fallbackSub) {
   }).filter((c) => c.step || c.equation);
 }
 
+// Two solvers disagreed: no verdict, no attempt, nothing held against anyone. Both answers are shown.
+function unsure(answers, answer) {
+  const like = answers.findIndex((x) => sameAnswer(answer, x));
+  return { verdict: 'unsure', answers, trust: trustOf('split'), checkpoints: [],
+    note: `${like >= 0 ? `Yours matches the ${like ? 'second' : 'first'} one, but that doesn't make it right. ` : ''}Check your marking scheme, then type its answer as the key.` };
+}
+// One answer against a key with one or more parts: any part may be the one meant.
+function compareOne(answer, parts) {
+  const tries = parts.map((p) => compareAnswers(answer, p));
+  const at = tries.findIndex((c) => c.verdict === 'right');
+  const cmp = tries[at] || tries.find((c) => c.verdict === 'wrong' && c.reason !== 'dimension') || tries[0];
+  return { cmp: { ...cmp }, matched: at >= 0 && parts.length > 1 ? { of: parts.length, parts: [parts[at]] } : null };
+}
+// Several answers at once ("4.5 kN, 9 kN"): every one of them must match a part of the key.
+function compareSeveral(mine, parts) {
+  const each = mine.map((m) => compareOne(m, parts));
+  const hit = [...new Set(each.flatMap((x) => x.matched?.parts || []))];
+  const off = each.findIndex((x) => x.cmp.verdict !== 'right');
+  if (off < 0) return { cmp: { ...each[0].cmp }, matched: { of: parts.length, parts: hit } };
+  const { cmp } = each[off];
+  return { cmp: { ...cmp, note: `Part ${off + 1} of your answer (${mine[off]}) doesn't match.${cmp.note ? ` ${cmp.note}` : ''}` }, matched: hit.length ? { of: parts.length, parts: hit } : null };
+}
+
 // body: { unit, questionId? | question?, topicId?, answer, operations?, key? }.
 // Where the key comes from, in order: a key you typed, a saved one, the marking scheme (read by the AI), an AI solve.
 // Returns { needKey, message } when there is no key and the AI can't make one.
-export async function checkAnswer(body, { solve = solveWithCheckpoints, ready = aiReady, shared = classGet } = {}) {
+export async function checkAnswer(body, { solve = solveWithCheckpoints, pair = solvePair, ready = aiReady, shared = { get: sharedSolution, put: shareSolution } } = {}) {
   const unit = data.units.find((u) => u.code === body.unit);
   if (!unit) throw bad('Pick one of your units first.');
   const row = body.questionId ? data.paperq.find((x) => x.id === body.questionId && x.unit === unit.code) : null;
@@ -81,31 +112,54 @@ export async function checkAnswer(body, { solve = solveWithCheckpoints, ready = 
 
   // 1. the key
   let key = row?.key || null;
-  if (key?.source === 'ai' && freshScheme(row)) key = null; // a marking scheme has come in since the AI solved it
+  // saved before the scheme had to hold the number (22 Dec 2026): looked for now, and the label goes when it isn't there
+  if (key?.source === 'scheme' && !key.inScheme) key = schemeHas(schemeFor(row)?.text, key.answer) ? { ...key, inScheme: true } : { ...key, source: 'ai' };
+  const came = freshScheme(row);
+  const newScheme = came && came !== (key?.schemeFile ?? row?.split?.schemeFile);
+  if (key?.source === 'ai' && newScheme) key = null; // a marking scheme has come in since the AI solved it
   const typed = String(body.key || '').trim();
   // a shared checked solution beats this student's own AI solve, and is looked at again in case it has been checked since
   let gold = null;
-  if (!typed && (!key || ['ai', 'strong', 'agreed'].includes(key.source)) && shareable(row)) {
+  if (!typed && (!key || key.fromClass || ['ai', 'strong', 'agreed'].includes(key.source)) && shareable(row)) {
     gold = await shared.get(unit.code, question).catch(() => null);
+    if (key?.fromClass && withdrawn(gold)) key = null;
     key = classKey(gold, subs, fallbackSub) || key; // nothing shared: keep what this student has (a gold --local key too)
   }
   if (typed && typed !== key?.answer) key = { answer: typed, source: 'you', checkpoints: [] };
   let solved = null;
   if (!key) {
     if (!ready()) return { needKey: true, message: 'There is no answer key for this question and no AI key. Type the answer from your marking scheme or textbook, or take the question to the Prompt Builder.' };
+    if (row?.split && !newScheme) return unsure(row.split.answers, answer);
     const scheme = schemeFor(row);
-    try { solved = await ask({ scheme: scheme?.text || '' }); } catch (e) {
+    // shared when both solvers agree: then nothing about this student goes into the prompt
+    const publish = shareable(row) && !row.imported && fromFile(row);
+    const args = { about: publish ? '' : aboutStudent(), unit: unit.code, topic: publish ? '' : topic?.name || '', question, subtopics: publish ? [] : subs.map((s) => s.name), scheme: scheme?.text || '' };
+    let second;
+    try { ({ first: solved, second } = await pair(solve, args)); } catch (e) {
       return { needKey: true, message: `The AI couldn't solve this one (${e.message}). Type the answer from your marking scheme or textbook, or take the question to the Prompt Builder.` };
     }
-    key = { answer: String(solved.answer || '').trim(), source: scheme ? 'scheme' : 'ai', schemeFile: scheme?.name || null, checkpoints: tidy(solved.checkpoints, subs, fallbackSub) };
+    let source = 'ai';
+    const proved = [solved, second].find((x) => x && schemeHas(scheme?.text, x.answer));
+    const agree = second ? sameAnswer(solved.answer, second.answer, { all: true }) : null;
+    if (proved) { solved = proved; source = 'scheme'; }
+    else if (agree) source = 'agreed';
+    else if (agree === false) { // nobody is marked against a coin toss
+      const answers = [solved, second].map((x) => String(x.answer || '').trim().slice(0, 200));
+      if (row) { row.split = { answers, schemeFile: scheme?.name || null, at: new Date().toISOString() }; save(); }
+      return unsure(answers, answer);
+    }
+    key = { answer: String(solved.answer || '').trim(), source, ...(source === 'scheme' && { inScheme: true }), schemeFile: scheme?.name || null, checkpoints: tidy(solved.checkpoints, subs, fallbackSub) };
+    if (source === 'agreed' && publish) await shared.put?.(unit.code, question, solved.checkpoints, { level: 'agreed', model: 'two-solvers', answer: key.answer }).catch((e) => console.error('sharing an agreed answer:', e.message));
   }
 
   // 2. compare: a key with several parts ("175 kNm; 4.3°" on a tutorial sheet) accepts any one of them; a wrong answer is
   // judged against the first part of the same kind of quantity
-  const parts = key.parts?.length ? key.parts : [key.answer];
-  const tries = parts.map((p) => compareAnswers(answer, p));
-  const cmp = tries.find((c) => c.verdict === 'right') || tries.find((c) => c.verdict === 'wrong' && c.reason !== 'dimension') || tries[0];
-  const shown = parts.join('; ');
+  const listed = key.parts?.length ? key.parts : answerParts(key.answer);
+  const parts = listed.length > 1 ? listed : [key.answer];
+  const mine = parts.length > 1 ? answerParts(answer) : [];
+  const { cmp, matched } = mine.length > 1 ? compareSeveral(mine, parts) : compareOne(answer, parts);
+  if (cmp.verdict === 'right' && cmp.assumed && !cmp.note) cmp.note = 'The numbers match. Write the unit too: a missing unit loses marks.';
+  const shown = key.parts?.length || listed.length > 1 ? parts.join('; ') : key.answer;
   if (cmp.verdict === 'unreadable') return { verdict: 'unreadable', note: cmp.note, key: { answer: shown, source: key.source, label: KEY_LABEL[key.source] } };
 
   // 3. the checkpoints: written now when the answer is wrong (a right one gets them on request, see ensureCheckpoints)
@@ -121,7 +175,7 @@ export async function checkAnswer(body, { solve = solveWithCheckpoints, ready = 
       key.checkpoints = tidy(out.checkpoints, subs, fallbackSub);
     } catch (e) { checkpointNote = `Couldn't write the checkpoints (${e.message}). Take it to the Prompt Builder for a full solution.`; }
   }
-  if (row) { row.key = key; save(); }
+  if (row) { row.key = key; delete row.split; save(); }
 
   const right = cmp.verdict === 'right';
   // the review flag counts only for a question that is one of today's due reviews (E2); any other flag is ignored
@@ -135,7 +189,8 @@ export async function checkAnswer(body, { solve = solveWithCheckpoints, ready = 
     ...(!row && { question: question.slice(0, 1500) }),
   });
   return {
-    attempt, verdict: cmp.verdict, reason: cmp.reason, note: cmp.note || '', assumedUnit: Boolean(cmp.assumed),
+    attempt, verdict: cmp.verdict, reason: cmp.reason, note: cmp.note || '', assumedUnit: Boolean(cmp.assumed), ...(matched && { matched }),
+    trust: trustOf(key.source, { reported: key.reported }),
     key: { answer: shown, source: key.source, label: KEY_LABEL[key.source], schemeFile: key.schemeFile || null, ...(key.fromClass && { level: key.level || 'single' }) },
     checkpoints: key.checkpoints || [], checkpointNote,
     // the best guess to pre-fill "Broke here": the number checks say units/sign, else the checkpoint's own tag
@@ -209,7 +264,8 @@ export async function ensureCheckpoints({ id }, { solve = solveWithCheckpoints, 
 export async function explainQuestion({ unit, questionId, fresh = false }, { explain = explainSolution, ready = aiReady, shared = classGet } = {}) {
   const row = data.paperq.find((x) => x.id === questionId && x.unit === unit);
   if (!row) throw bad('Pick a question first.');
-  if (!fresh && savedExplain(row)) return savedExplain(row);
+  const kept = fresh ? null : await currentExplain(row, shared);
+  if (kept) return kept;
   const mine = !fresh && await classExplain(row, shared);
   if (mine) return mine;
   if (programmingUnit(unit)) { if (!ready()) return { needAi: true, message: 'The full solution needs the built-in AI. Take the question to the Prompt Builder instead.' }; return explainCode(row); }
@@ -218,6 +274,16 @@ export async function explainQuestion({ unit, questionId, fresh = false }, { exp
   const scheme = schemeFor(row);
   const out = await explain({ unit, topic: topic?.name || '', question: row.text, expected: row.key?.answer || '', scheme: scheme?.text || '', about: aboutStudent() });
   return keepSolution(row, out, scheme?.name);
+}
+
+// The saved solution as the student may see it now: a class one that has been withdrawn since is dropped, and one a
+// classmate reported says so.
+export async function currentExplain(row, shared = classGet) {
+  const saved = savedExplain(row);
+  if (!saved?.fromClass || !shareable(row)) return saved;
+  const g = await shared.get(row.unit, row.text).catch(() => null);
+  if (withdrawn(g)) { delete row.explain; save(); return null; }
+  return g?.flagged ? { ...saved, reported: g.flagged, trust: trustOf('', { reported: g.flagged }) } : saved;
 }
 
 // A question with no forces on a body gets no free body diagram, and no line saying so: an fbd that only says it
@@ -242,7 +308,12 @@ export function freshScheme(row, files = library.files) {
 export function savedExplain(row, files = library.files) {
   if (!row?.explain) return null;
   const scheme = freshScheme(row, files);
-  return scheme && row.explain.schemeFile !== scheme ? null : tidyExplain(row.explain);
+  if (scheme && row.explain.schemeFile !== scheme) return null;
+  const e = tidyExplain(row.explain);
+  if (e.code) return e; // a program: nothing here compares its output
+  // decided on every read, from what is known now: never from what was saved with it
+  const trust = e.fromClass || e.gold ? trustOf(SOURCE_OF_LEVEL[e.level] || 'strong') : solutionTrust(e.answer, row.key, row.split);
+  return { ...e, trust };
 }
 
 // The solution as one markdown text too, for the places that read it as text (Ask about this, shared solutions).
@@ -288,13 +359,14 @@ export async function explainCode(row, { program = explainProgram, files = libra
 export async function classExplain(row, shared = classGet) {
   if (!shareable(row)) return null;
   const g = await shared.get(row.unit, row.text).catch(() => null);
-  if (!g?.solution) return null;
-  return patch('paperq', row.id, { explain: { ...tidyExplain(g.solution), level: g.level, model: g.model, fromClass: true } }).explain;
+  if (!g?.solution || withdrawn(g)) return null;
+  patch('paperq', row.id, { explain: { ...tidyExplain(g.solution), level: g.level, model: g.model, fromClass: true } });
+  return currentExplain(row, shared);
 }
 
 const text = (v) => String(v || '').trim();
 // A model's solution in the shape that is saved and shown (Solution.jsx). Also used by tools/gold.js.
-export function shapeSolution(out, schemeFile = null) {
+export function shapeSolution(out, schemeFile = null, key = null, split = null) {
   const d = out.diagram || {};
   // a truss is drawn from its joints, and marked checked only when every joint balances in code
   const truss = d.kind === 'truss' && d.nodes?.length > 1 ? { ...d, checked: (() => { try { return checkTruss(d).ok; } catch { return false; } })() } : null;
@@ -304,9 +376,9 @@ export function shapeSolution(out, schemeFile = null) {
   const parts = steps.length ? { given: list(out.given), find: text(out.find), assumptions: list(out.assumptions), method: text(out.method), steps, check: text(out.check), trap: text(out.trap), realLife: text(out.realLife) } : {};
   const fbd = text(out.fbd);
   const breakdown = text(out.breakdown) || breakdownOf({ ...parts, fbd });
-  return tidyExplain({ ...parts, breakdown, fbd, diagram, answer: text(out.answer), schemeFile: schemeFile || null });
+  return tidyExplain({ ...parts, breakdown, fbd, diagram, answer: text(out.answer), schemeFile: schemeFile || null, trust: solutionTrust(text(out.answer), key, split) });
 }
-const keepSolution = (row, out, schemeFile = null) => patch('paperq', row.id, { explain: shapeSolution(out, schemeFile) }).explain;
+const keepSolution = (row, out, schemeFile = null) => patch('paperq', row.id, { explain: shapeSolution(out, schemeFile, row.key, row.split) }).explain;
 
 // How many questions one AI call solves: a full solution runs to about 900 tokens plus 150 a mark, and one call
 // writes up to OUT_BUDGET tokens, so short questions go 4 at a time and long ones 2 (1 when only one is left).
@@ -439,7 +511,6 @@ export function breakOf(a) {
 export function flagCheckpoint({ id, step = null, note = '' }) {
   const a = data.attempts.find((x) => x.id === id);
   if (!a) throw bad('That attempt was not found.', 404);
-  if (a.verdict === 'right') throw bad('That answer matched the key, so there is nothing to dispute.');
   if (a.verdict === 'wrong') throw bad('You already marked a broken step. Mark a different one to change it (on Discord: `mark broke <number>`).');
   // an AI or scheme key may be the wrong thing: forget it so the next try solves again (a key you typed stays)
   const row = data.paperq.find((q) => q.id === a.questionId);
@@ -449,10 +520,37 @@ export function flagCheckpoint({ id, step = null, note = '' }) {
   return patch('attempts', id, { verdict: 'disputed', flag: { step, note: String(note).trim().slice(0, 300), at: new Date().toISOString(), ...(counted && { counted: true }) } });
 }
 
-// The route and the bot: flag, and count it on the shared solution. Only the count is shared, never who.
-export async function disputeSolution(body, { flag = flagSolution } = {}) {
-  const a = flagCheckpoint(body);
-  const row = data.paperq.find((q) => q.id === a.questionId);
-  if (a.flag?.counted && row) await flag(row.unit, row.text);
-  return a;
+// "This looks wrong", from the app and the bot: { id } for a checked answer (right ones too: a student can match a wrong
+// key), or { unit, questionId } for a solution. Counted once a student a question on the shared row; only the count is
+// shared, never who. At GOLD.flagsToReplace reports the shared answer is withdrawn. The owner is told.
+export async function disputeSolution(body, { flag = flagSolution, tell = tellOwner } = {}) {
+  let a = null;
+  let row;
+  let first;
+  if (body.id) {
+    const seen = data.attempts.find((x) => x.id === body.id);
+    row = data.paperq.find((q) => q.id === seen?.questionId);
+    first = !row?.reported;
+    a = flagCheckpoint(body);
+    if (first && a.flag?.counted === undefined && shareable(row) && (a.keySource === 'agreed' || row.explain?.fromClass)) a.flag.counted = true;
+  } else {
+    row = data.paperq.find((q) => q.id === body.questionId && q.unit === body.unit);
+    if (!row) throw bad('Pick a question first.');
+    first = !row.reported;
+  }
+  if (row) { row.reported = new Date().toISOString(); save(); }
+  if (!first && row) return a || { reported: true, again: true };
+  const n = row && shareable(row) && (!a || a.flag?.counted) ? await flag(row.unit, row.text) : null;
+  await Promise.resolve(tell({ unit: row?.unit || a?.unit, where: row ? `${row.source} ${row.label || `Q${row.number || ''}`}` : 'a pasted question', answer: a?.keyAnswer || row?.explain?.answer || '', note: body.note, n })).catch((e) => console.error('report:', e.message));
+  return a || { reported: true };
+}
+
+// The owner's DM about a report. What a student typed is cleaned: it goes out from the bot.
+const clean = (s, n) => String(s || '').replace(/[*_~`|>@#<\[\]()]/g, ' ').replace(/https?:\S*/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
+export async function tellOwner({ unit, where, answer, note, n }, { send = dm, take = bump } = {}) {
+  const owner = process.env.OWNER_ID;
+  const user = requestScope()?.user;
+  if (!owner || !user || !(await take(user, 'report')).ok) return false;
+  const state = n >= GOLD.flagsToReplace ? ' It has been withdrawn from the class.' : n ? ` Reports so far: ${n}.` : '';
+  return send(owner, `Reported as wrong: **${clean(unit, 20)}** · ${clean(where, 160)}. Crux's answer: ${clean(answer, 120) || 'none'}.${note ? ` The student says: ${clean(note, 300)}` : ''}${state}`);
 }

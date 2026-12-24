@@ -1,8 +1,8 @@
 {
-  "version": "0.10.6",
+  "version": "0.11.0",
   "url": "https://github.com/kkkkenya/crux-desktop/releases/latest/download/Crux-Setup.exe",
-  "notes": "New figures: Mohr's circle, frames, trusses, influence lines, beam deflection, control plots, gas cycles, circuits and three-phase.",
-  "released": "2026-12-11",
+  "notes": "A new look, the same as Crux on the web. You cut trusses yourself, and practice figures keep their answers until you ask.",
+  "released": "2026-12-24",
   "patch": {
     "version": "0.10.6",
     "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.6/crux-harness-server-0.10.6.zip",
@@ -12,10 +12,10 @@
     "sig": "tYPmkjf33amr3a8BiJivk6V2jzd2b3c7TDHMJR4QbT0NFQfU9ZEiIWpH1cbQGLRmyXvdllopXDCetRxHwiUpCQ=="
   },
   "installer": {
-    "version": "0.10.0",
-    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.10.0/Crux-Setup.exe",
-    "sha256": "05960bc60ddf053fc2c6ed282faf92ba22f507f988dda7509885ccda55837835",
-    "size": 214957601,
-    "sig": "vR/CvH8raN6bKnlcGXAapPb0jyyubUf5GHSczl8kwujGUnTAYkZore2BqGnJ1uebmCfvF8I7B3m4ezS3sYJDDQ=="
+    "version": "0.11.0",
+    "url": "https://github.com/kkkkenya/crux-desktop/releases/download/v0.11.0/Crux-Setup.exe",
+    "sha256": "d549d1a288e111516577239aa3f6203d2c18d0f39ed63a779490e943c1ef97d9",
+    "size": 227545221,
+    "sig": "ftVVt0iHWZhgdOMelqOFdMDl2xW8QkIZgScz0SQXT0fNVZx1xL6oKfvtQKD4ydLcfKWDHGAW63ybpibvnFljBQ=="
   }
 }

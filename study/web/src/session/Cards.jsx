@@ -68,7 +68,7 @@ export function QuestionCard({ pending, onAnswer, onSkip, disabled }) {
           {qd.options.map((o, i) => (
             <button key={o.value + i} type="button" role={multi ? 'checkbox' : 'radio'} aria-checked={picked.includes(i)} className="sess-option" disabled={disabled} onClick={() => pick(i)}>
               <span className="sess-letter" aria-hidden="true">{LETTERS[i]}</span>
-              <span className="sess-option-text"><Markdown text={fix(o.label)} />{o.description && <small>{o.description}</small>}</span>
+              <span className="sess-option-text"><Markdown text={fix(o.label)} />{o.description && <Markdown text={fix(o.description)} className="sess-option-more" />}</span>
             </button>
           ))}
           {askOptions && (

@@ -985,11 +985,11 @@ html[data-motion="off"] .mini-live { animation: none; }
 .qbar-topic { font-size: var(--t-s); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 @media (max-width: 560px) { .qbar .btn { padding-inline: var(--s2); font-size: var(--t-xs); } }
 @media (min-width: 1024px) {
-  body:not(.pdf-split) .practise-layout { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
-  body:not(.pdf-split) .qnav { position: sticky; top: var(--s4); max-height: calc(100vh - var(--s4) * 2); display: grid; grid-template-rows: auto 1fr; }
+  body:not(.pdf-split) .practise-layout:not(.is-browse) { grid-template-columns: minmax(230px, 280px) minmax(0, 1fr); }
+  body:not(.pdf-split) .qnav:not(.is-browse) { position: sticky; top: var(--s4); max-height: calc(100vh - var(--s4) * 2); display: grid; grid-template-rows: auto 1fr; }
   body:not(.pdf-split) .qnav-toggle { display: none; }
-  body:not(.pdf-split) .qnav-body, body:not(.pdf-split) .qnav.is-open .qnav-body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--s3); min-height: 0; overflow: hidden; }
-  body:not(.pdf-split) .qnav-list { max-height: none; min-height: 0; }
+  body:not(.pdf-split) .qnav:not(.is-browse) .qnav-body { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: var(--s3); min-height: 0; overflow: hidden; }
+  body:not(.pdf-split) .qnav:not(.is-browse) .qnav-list { max-height: none; min-height: 0; }
 }
 .topic-notes .tn-part { display: grid; gap: var(--s1); padding-bottom: var(--s2); border-bottom: 1px solid var(--separator); }
 .tn-refs { margin: 0; padding-left: 1.1em; display: grid; gap: var(--s2); }
@@ -1153,7 +1153,7 @@ button.chip:active, a.chip:active { transform: scale(.95); }
   body:not(.pdf-split) .qnav.is-folded .qnav-rail { display: flex; }
   /* folded: hover or tab into the rail and the list pops out over the question, to pick another without unfolding */
   body:not(.pdf-split) .qnav.is-folded { overflow: visible; z-index: 6; } /* above the question bar */
-  body:not(.pdf-split) .qnav.is-folded:hover .qnav-body, body:not(.pdf-split) .qnav.is-folded:focus-within .qnav-body {
+  body:not(.pdf-split) .qnav.is-folded:not(.is-picked):hover .qnav-body, body:not(.pdf-split) .qnav.is-folded:not(.is-picked):focus-within .qnav-body {
     display: grid; position: absolute; z-index: 20; top: 0; left: calc(100% - 6px); width: 340px; height: min(78vh, calc(100vh - var(--s4) * 2));
     background: var(--surface-solid); border: 1px solid var(--separator); border-radius: var(--radius-l); box-shadow: 0 24px 60px -24px rgba(0, 0, 0, 0.55); }
   body:not(.pdf-split) .qnav.is-folded .qnav-fold .icon { transform: none; }
@@ -1357,7 +1357,7 @@ body:has(.focusbar) .donebar { bottom: calc(14px + var(--tabs) + 8px + 10px + 60
 .sess-letter { flex: none; width: 26px; height: 26px; display: grid; place-items: center; border-radius: 7px; background: var(--surface-2); font-size: var(--t-xs); font-weight: 700; }
 .sess-option-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
 .sess-option-text .md > p { margin: 0; }
-.sess-option-text small { color: var(--text-2); }
+.sess-option-more { color: var(--text-2); font-size: var(--t-s); }
 .sess-field { display: grid; gap: var(--s1); font-size: var(--t-s); }
 .sess-field textarea, .sess-field input, .sess-why textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--separator); border-radius: var(--radius); background: var(--surface-solid); color: var(--text); font: inherit; font-size: 16px; }
 .sess-why summary { cursor: pointer; color: var(--link); font-size: var(--t-s); min-height: 32px; display: flex; align-items: center; }

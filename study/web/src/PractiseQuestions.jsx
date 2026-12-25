@@ -66,6 +66,7 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
   const [show, setShow] = useState('all'); // all | new | saved
   const [listOpen, setListOpen] = useState(false); // the drawer, on a phone
   const [listFolded, setListFolded] = useState(() => { try { return localStorage.getItem('crux-qnav-folded') === '1'; } catch { return false; } }); // the column, on a laptop
+  const [picked, setPicked] = useState(false); // just picked from the pop-out: it stays shut until the mouse leaves or the keyboard comes back
   const foldList = (f) => { setListFolded(f); try { localStorage.setItem('crux-qnav-folded', f ? '1' : '0'); } catch { /* private window */ } };
   const [notesOpen, setNotesOpen] = useState(false);
   const [chats, setChats] = useState({}); // question id → the follow-up chat
@@ -138,7 +139,7 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
   const pick = (id) => {
     if (!q) foldList(true);
     if (document.activeElement?.closest?.('.qnav')) document.activeElement.blur(); // the rail's pop-out closes after a pick
-    reset(); setQid(id); setListOpen(false);
+    setPicked(true); reset(); setQid(id); setListOpen(false);
     requestAnimationFrame(() => { const top = work.current?.getBoundingClientRect().top; if (top < 0 || top > window.innerHeight * 0.6) work.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); });
   };
   const nextQuestion = () => {
@@ -202,7 +203,7 @@ export default function PractiseQuestions({ s, unit, setUnit, refresh, go, focus
   const subs = (q?.subtopicIds || []).map(subName).filter(Boolean);
   return (
     <div className={`practise-layout${q ? '' : ' is-browse'}`}>
-      <aside className={`qnav card${listOpen ? ' is-open' : ''}${q ? '' : ' is-browse'}${q && listFolded ? ' is-folded' : ''}`} aria-label="Questions">
+      <aside className={`qnav card${listOpen ? ' is-open' : ''}${q ? '' : ' is-browse'}${q && listFolded ? ' is-folded' : ''}${picked ? ' is-picked' : ''}`} aria-label="Questions" onMouseLeave={() => setPicked(false)} onFocus={() => setPicked(false)}>
         <button type="button" className="qnav-rail" aria-expanded="false" aria-label={`Keep the questions open (${order.length})`} title="Keep the questions open" onClick={() => foldList(false)}>
           <Icon name="chevron" /><span className="chip num">{order.length}</span><span className="qnav-rail-word">Questions</span>
         </button>

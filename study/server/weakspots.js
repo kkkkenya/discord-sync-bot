@@ -2,7 +2,7 @@
 // stays pure in analysis.js.
 import { applyTeachGaps } from './analysis.js';
 import { library } from './ingest.js';
-import { bookQuestions, exerciseBlocks, isScheme, mapQuestion, paperInfo, parseQuestions, readHint, sheetNo } from './predict.js';
+import { bookQuestions, exerciseBlocks, isScheme, mapQuestion, paperInfo, parseQuestions, readHint, sheetNo, readableQuestion } from './predict.js';
 import { data, save } from './store.js';
 
 // A tutorial sheet's printed answer as the question's key: "(Ans: 175 kNm; 4.3°)" → any part can be checked, no AI needed.
@@ -27,7 +27,7 @@ const scannedOf = (unit) => Object.entries(library.files).filter(([, e]) => e.un
 // Bumped when parseQuestions changes, so saved papers are read again (GET /api/predict). 2: looser numbering, no
 // 3000-character cut. 3: worked examples and exercises from the unit's books, word for word. 4: the page each
 // question is on (for "Open at page").
-export const PARSER_VERSION = 7; // 5: notes with Exercise / Assignment headings give one question per task. 6: "Fig. Q.1" is a figure, not a question heading. 7: a paper's header and instructions are not question 1; 1(i) numbering
+export const PARSER_VERSION = 8; // 5: notes with Exercise / Assignment headings give one question per task. 6: "Fig. Q.1" is a figure, not a question heading. 7: a paper's header and instructions are not question 1; 1(i) numbering. 8: book questions with broken symbols are left out
 // The PDF page (1-based) a character offset falls on, when the file's page starts are known.
 const pageAt = (e, offset) => (e.pageStarts?.length && offset != null ? Math.max(1, e.pageStarts.findLastIndex((s) => s <= offset) + 1) : null);
 export const isBook = (q) => q.type === 'Book';
@@ -69,6 +69,8 @@ export function parsePapers(unit) {
     const info = e.paper ? paperInfo(e.name) : { year: null, type: 'Book' };
     for (const q of read(e)) {
       const found = old.get(`${fileId}#${q.number}`);
+      // left out of the list, never renumbered; one the student already worked on stays
+      if (!e.paper && !readableQuestion(q.text) && !(found && (found.explain || found.key || data.attempts.some((a) => a.questionId === found.id)))) continue;
       // a question that was split differently before keeps its topic, but not an answer or solution made for other text
       const prev = found && (found.text === q.text ? found : { ...found, key: found.text.slice(0, 80) === q.text.slice(0, 80) && found.text.length < q.text.length * 1.5 ? found.key : undefined, explain: undefined });
       const kept = prev && prev.topicFrom !== 'auto' ? { topicId: prev.topicId, subtopicIds: prev.subtopicIds || [], topicFrom: prev.topicFrom } : { ...mapQuestion(q.text, topics, subs), topicFrom: 'auto' };

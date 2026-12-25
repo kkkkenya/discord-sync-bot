@@ -40,7 +40,7 @@ test('a typed key accepts the right answer in other units, with no AI at all', a
 
 test('an unreadable answer is not saved or marked', async () => {
   const before = data.attempts.length;
-  const r = await ask({ answer: 'about 90' }, noAi);
+  const r = await ask({ answer: 'no idea' }, noAi);
   assert.equal(r.verdict, 'unreadable');
   assert.equal(data.attempts.length, before);
 });
@@ -307,4 +307,14 @@ test('asking about a passage: capped, the last 6 turns, the text around it from 
   await assert.rejects(askPassage({ unit: 'EMM 302', passage: ' ', messages }, { ask, ready: () => true, notes, files }), /Select some text/);
   await assert.rejects(askPassage({ unit: 'XYZ 100', passage, messages }, { ask, ready: () => true, notes, files }), /Pick one of your units/);
   assert.equal(aroundPassage(book, 'not in the book at all, really'), '');
+});
+
+test('a thermal stress without its minus is right, with a note; a stress that can go either way is not', async () => {
+  const heated = 'A steel bar is held between two rigid walls. The temperature rises by 40 degrees C. Calculate the thermal stress in the bar.';
+  const r = await checkAnswer({ unit: 'EMM 302', question: heated, answer: '96 MPa', key: '-96 MPa' }, noAi);
+  assert.equal(r.verdict, 'right');
+  assert.equal(r.attempt.verdict, 'right');
+  assert.match(r.note, /compressive/);
+  const w = await checkAnswer({ unit: 'EMM 302', question: 'Find the bending moment at C of the overhanging beam shown.', answer: '12 kN m', key: '-12 kN m' }, noAi);
+  assert.deepEqual([w.verdict, w.reason], ['wrong', 'sign']);
 });

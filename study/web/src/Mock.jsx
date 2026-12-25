@@ -142,7 +142,7 @@ export default function Mock({ s, unit, refresh, focus, go, notify }) {
             <section className="stack" key={i}>
               <QuestionBox text={it.q} label={`Question ${i + 1}`} marks={it.marks} />
               {it.user && <AnswerBox text={it.user} label="Your answer" tone="mine" />}
-              <AnswerBox text={it.a} label="Model answer" tone="model" />
+              <AnswerBox text={it.a} label="Model answer" tone="model">{it.fileId && <div className="qbox-tools"><OpenAt fileId={it.fileId} page={it.page} book={it.book} /></div>}</AnswerBox>
               <label className="field inline">Marks earned
                 <span className="toolbar"><input className="num narrow" type="number" min="0" max={it.marks} value={selfEarned[i]} onChange={(e) => setSelfEarned(selfEarned.map((v, j) => (j === i ? e.target.value : v)))} /><span className="muted num">of {it.marks}</span></span>
               </label>
@@ -163,7 +163,7 @@ export default function Mock({ s, unit, refresh, focus, go, notify }) {
             <section className="stack" key={i}>
               <QuestionBox text={it.q} label={`Question ${i + 1}`}><span className={`chip num ${tone(it.earned / it.marks)}`}>{it.earned}/{it.marks}</span></QuestionBox>
               <AnswerBox text={it.user || '(blank)'} label="Your answer" tone="mine" />
-              <AnswerBox text={it.a} label="Answer" tone="key">{it.note && <Rich text={it.note} className="muted small" />}</AnswerBox>
+              <AnswerBox text={it.a} label="Answer" tone="key">{it.fileId && <div className="qbox-tools"><OpenAt fileId={it.fileId} page={it.page} book={it.book} /></div>}{it.note && <Rich text={it.note} className="muted small" />}</AnswerBox>
             </section>
           ))}
           <div className="toolbar"><button className="btn" type="button" onClick={() => setResult(null)}>Back to timed papers</button></div>

@@ -3,6 +3,7 @@ import { latest } from './latest.js';
 import OpenAt from './OpenAt.jsx';
 import Rich from './Rich.jsx';
 import { api } from './api.js';
+import { pastedLine } from './paste-line.js';
 
 const KINDS = [{ id: 'focus', label: 'Focus' }, { id: 'exclude', label: 'Skip' }, { id: 'note', label: 'Note' }];
 
@@ -28,7 +29,7 @@ export default function UnitPapers({ s, unit, refresh, go, notify }) {
   const topics = s.data.topics.filter((t) => t.unit === unit);
   const toggleTopic = (id) => setHint((h) => ({ ...h, topicIds: h.topicIds.includes(id) ? h.topicIds.filter((x) => x !== id) : [...h.topicIds, id] }));
   const saveHint = (e) => { e.preventDefault(); run(async () => { const { everyone, ...h } = hint; await api('POST', 'hints', { unit, ...h }); if (everyone) setCls(await api('POST', 'class/hints', { unit, ...h })); setHint({ text: '', kind: 'focus', topicIds: [], everyone: false }); await load(); }); };
-  const savePaste = (e) => { e.preventDefault(); run(async () => { const rows = await api('POST', 'predict/paste', { unit, ...paste }); notify(`${rows.length} question${rows.length === 1 ? '' : 's'} added.`); setPaste({ label: '', text: '' }); await load(); }); };
+  const savePaste = (e) => { e.preventDefault(); run(async () => { notify(pastedLine(await api('POST', 'predict/paste', { unit, ...paste }))); setPaste({ label: '', text: '' }); await load(); }); };
   const saveScore = (e) => { e.preventDefault(); run(async () => { await api('POST', 'papers', { unit, label: score.label, score: Number(score.score), outOf: Number(score.outOf) }); setScore({ label: '', score: '', outOf: '' }); notify('Score saved.'); await refresh(); }); };
 
   if (!p) return problem ? <p className="notice bad">{problem}</p> : <div className="skeleton" style={{ height: 200 }} />;

@@ -4,7 +4,7 @@
 // An attempt's verdict: 'right' (matched the key: a clean solve), 'mismatch' (didn't match, nothing blamed yet),
 // 'wrong' (the student marked the checkpoint where their paper diverged: the only thing that counts as a weakspot
 // failure) or 'disputed' (the student says the checkpoints are wrong: nothing is held against them).
-import { compareAnswers } from './answer.js';
+import { compareAnswers, signFromQuestion } from './answer.js';
 import { aiReady, canRead, modelInUse, provider } from './ai.js';
 import { compareWorking, explainProgram, explainSolution, explainSolutions, followUp, readWorking, solveWithCheckpoints } from './brain.js';
 import { isProgramming, stripComments, taughtNames, untaught } from './taught.js';
@@ -158,6 +158,8 @@ export async function checkAnswer(body, { solve = solveWithCheckpoints, pair = s
   const parts = listed.length > 1 ? listed : [key.answer];
   const mine = parts.length > 1 ? answerParts(answer) : [];
   const { cmp, matched } = mine.length > 1 ? compareSeveral(mine, parts) : compareOne(answer, parts);
+  const way = cmp.reason === 'sign' && parts.length === 1 && signFromQuestion(question, answer, parts[0]);
+  if (way) Object.assign(cmp, { verdict: 'right', reason: 'ok', errorType: null, note: `The size is right. It is ${way}, so say that or write a minus sign in the exam.` });
   if (cmp.verdict === 'right' && cmp.assumed && !cmp.note) cmp.note = 'The numbers match. Write the unit too: a missing unit loses marks.';
   const shown = key.parts?.length || listed.length > 1 ? parts.join('; ') : key.answer;
   if (cmp.verdict === 'unreadable') return { verdict: 'unreadable', note: cmp.note, key: { answer: shown, source: key.source, label: KEY_LABEL[key.source] } };

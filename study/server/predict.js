@@ -95,6 +95,12 @@ export function parseQuestions(text) {
 // as it is printed. A mention like "as in Example 1.3, the…" isn't a question: a label must open a sentence.
 // [{ label, text, solution }]
 const BOOK_LABEL = /\b(Worked [Ee]xample|Illustrative [Ee]xample|Example|EXAMPLE|Exercise|EXERCISE|Problem|PROBLEM)\s*(\d+(?:[.-]\d+)*)\s*[.:]?(?=\s+[A-Z(])/g;
+// The next page's running header, stuck to the end of a question: "16 CHAPTER 1 Tension, Compression, and Shear"
+const RUNNING_HEAD = /\s+(?:\d{1,4}\s+)?(?:CHAPTER|Chapter|SECTION|Section)\s+\d+(?:\.\d+)?\s+[A-Z][^.?!]{0,90}$/;
+// Can a student work from this book question alone? Not when the PDF's maths font came out as control characters
+// (L \u0002 400 mm), and not when it says "solve the preceding problem".
+export const garbled = (text) => /[\u0000-\u0008\u000e-\u001f\u007f-\u009f\ufffd\ue000-\uf8ff]/.test(String(text || ''));
+export const readableQuestion = (text) => !garbled(text) && !/\b(?:preceding|previous)\s+(?:problem|example|exercise|question)\b/i.test(String(text || ''));
 const SOLUTION = /\b(?:Solution|SOLUTION|Sol\.)(?:\s*\d+(?:[.-]\d+)*)?\s*[.:]?\s/;
 // Course notes whose tasks are headed "Exercise 2.1", "Assignment 6. 11", "Lab 3": each heading starts a question, which
 // runs to the next one (at most 1500 characters). [] when the notes have fewer than three such headings.
@@ -121,7 +127,7 @@ export function bookQuestions(text) {
     if (seen.has(label)) return;
     const body = src.slice(m.index + m[0].length, Math.min(hits[i + 1]?.index ?? src.length, m.index + 9000)).trim();
     const sol = body.match(SOLUTION);
-    const q = (sol ? body.slice(0, sol.index) : body.slice(0, 2500)).trim();
+    const q = (sol ? body.slice(0, sol.index) : body.slice(0, 2500)).trim().replace(RUNNING_HEAD, '');
     if (q.length < 60 || q.length > 3500) return;
     seen.add(label);
     out.push({ label, text: q, solution: sol ? body.slice(sol.index + sol[0].length).trim().slice(0, 6000) : '', offset: m.index });

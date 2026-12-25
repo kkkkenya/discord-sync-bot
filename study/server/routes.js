@@ -15,7 +15,7 @@ import { masteryMap, withChange } from './mastery.js';
 const topicOfQuestion = (questionId) => data.topics.find((t) => t.id === data.paperq.find((x) => x.id === questionId)?.topicId);
 import { checkSubtopic } from './analysis.js';
 import { PARSER_VERSION, hintFields, isBook, parsePapers, pastePaper, predictFor, scannedPapers, teachFlags, weakspotsFor } from './weakspots.js';
-import { predictedMock } from './predict.js';
+import { garbled, predictedMock, readableQuestion } from './predict.js';
 import { GOALS, STYLES, buildPack } from './context-pack.js';
 import { isDay, nairobiDay, stats, todayPlan, unitStage } from './plan.js';
 import { todayBoard } from './board.js';
@@ -570,7 +570,7 @@ const routes = {
     const bank = data.questions.filter((x) => x.unit === unit).sort(() => Math.random() - 0.5);
     let questions = bank.slice(0, count).map((x) => ({ q: x.q, a: x.a, marks: x.marks, topic: x.topic || '' }));
     const topicName = (id) => data.topics.find((t) => t.id === id)?.name || '';
-    const books = data.paperq.filter((x) => x.unit === unit && isBook(x)).sort((a, b) => Number(Boolean(b.bookSolution)) - Number(Boolean(a.bookSolution)) || Math.random() - 0.5);
+    const books = data.paperq.filter((x) => x.unit === unit && isBook(x) && readableQuestion(x.text)).sort((a, b) => Number(Boolean(b.bookSolution)) - Number(Boolean(a.bookSolution)) || Math.random() - 0.5);
     questions = questions.concat(books.slice(0, count - questions.length).map((x) => ({
       q: x.text, marks: 10, topic: topicName(x.topicId), source: `${x.source}, ${x.label}`, fileId: x.fileId, page: x.page || null, book: true,
       a: x.bookSolution ? `The book's solution (${x.label}):\n${x.bookSolution}` : `The book gives no worked solution for ${x.label}. Open it in Practise for a full worked solution.`,
@@ -601,9 +601,11 @@ async function teachBack({ unit, topic, text, audio }) {
   return { item, error, flags: teachFlags(unit, topic, feedback) };
 }
 
+// the book's solution goes to the marker as it is; the student gets the page when its symbols can't be shown
+const shownSolution = (qq) => (qq.book && garbled(qq.a) ? `The book's solution has symbols that can't be shown here. Open the book${qq.page ? ` at page ${qq.page}` : ''} to read it.` : qq.a);
 const mockResult = (mock) => ({
   id: mock.id, unit: mock.unit, name: mock.name, score: mock.score ?? null, outOf: mock.outOf ?? null, overall: mock.overall || '',
-  items: mock.questions.map((qq, i) => ({ q: qq.q, a: qq.a, marks: qq.marks, user: mock.answers?.[i]?.user || '', earned: mock.answers?.[i]?.earned ?? null, note: mock.answers?.[i]?.note || '' })),
+  items: mock.questions.map((qq, i) => ({ q: qq.q, a: shownSolution(qq), ...(qq.fileId && { fileId: qq.fileId, page: qq.page, book: qq.book }), marks: qq.marks, user: mock.answers?.[i]?.user || '', earned: mock.answers?.[i]?.earned ?? null, note: mock.answers?.[i]?.note || '' })),
 });
 
 // Submit a finished mock. With an AI key it's marked in one call; without, the model answers are

@@ -86,7 +86,7 @@ const sign = (s) => (/[\-−–]/.test(s || '') ? -1 : 1);
 
 // '142.5 MPa' -> { value: 142.5, unitText: 'MPa', unit: {dims, factor} | null }. value null = no number found.
 // A label in front of the value is dropped: "d = 3.23 mm", "∴ d = 3.23 mm", "Ans: 3.23 mm" all read as 3.23 mm.
-const LABEL = /^\s*(?:\u2234|therefore\b)?\s*(?:(?:ans(?:wer)?|final(?: answer)?)\s*[:=]?|[A-Za-z\u0391-\u03c9_]{1,6}(?:_?\{?[\w,]{0,6}\}?)?\s*=)\s*/i;
+const LABEL = /^\s*(?:\u2234|therefore\b)?\s*(?:(?:ans(?:wer)?|final(?: answer)?)\s*[:=]?|[A-Za-z\u0391-\u03c9_]{1,6}(?:_?\{?[\w,]{0,6}\}?)?\s*[=≈])\s*/i;
 
 // superscripts typed or pasted: 10⁻³ → 10^-3
 const SUP = { '⁻': '-', '⁺': '+', '⁰': '0', '¹': '1', '²': '2', '³': '3', '⁴': '4', '⁵': '5', '⁶': '6', '⁷': '7', '⁸': '8', '⁹': '9' };
@@ -95,8 +95,12 @@ const unSup = (s) => s.replace(/10([⁻⁺]?[⁰¹²³⁴⁵⁶⁷⁸⁹]+)/g, (
 // LaTeX an answer was copied in: 2.9 \\times 10^{-4}\\ \\text{m}^4 -> 2.9 × 10^-4 m^4
 const plain = (t) => (/[\\$]/.test(t) ? t.replace(/\$/g, '').replace(/\\(?:times|cdot)/g, '×').replace(/\\(?:text|mathrm|mathbf|boldsymbol)\s*\{([^{}]*)\}/g, '$1').replace(/\^\{([^{}]*)\}/g, '^$1').replace(/\^\s*\\circ/g, '°').replace(/\\(?:mu)\b/g, 'µ').replace(/\\(?:Omega)\b/g, 'Ω').replace(/\\%/g, '%').replace(/\\(?:[,;:! ]|q?quad|approx|left|right|boxed)/g, ' ') : t);
 
+// "about 100 MPa", "≈ 100 MPa": the number is still the answer
+const HEDGE = /^\s*(?:about|approx(?:imately|\.)?|around|roughly|nearly|almost|circa)\s+(?=[+\-−–]?\s*[\d.])/i;
+
 export function parseAnswer(text) {
   text = unSup(plain(String(text ?? '')));
+  text = text.replace(LABEL, '').replace(HEDGE, '');
   const m = text.replace(LABEL, '').match(NUMBER);
   if (!m) return { value: null, unitText: '', unit: null, sense: null, several: false };
   const digits = /^\d{1,3}(,\d{3})+(\.\d*)?$/.test(m[2]) ? m[2].replace(/,/g, '') : m[2].replace(',', '.');
@@ -130,6 +134,10 @@ export function compareAnswers(student, key, { tol = 0.01 } = {}) {
   let assumed = false;
   // opposite ways of the same thing (tension against compression): turn one round, so the sign check below sees it
   if (a.sense && k.sense && a.sense.n === k.sense.n && a.sense.way !== k.sense.way) A = -A;
+  // tension is positive: "96 MPa compressive" and "-96 MPa" are the same answer
+  const pushed = (x) => x.sense?.n === 0 && x.sense.way < 0 && x.value > 0;
+  if (pushed(a) && !k.sense && K < 0) A = -A;
+  if (pushed(k) && !a.sense && A < 0) K = -K;
   const only = (u, key) => u && Object.keys(u.dims).join() === key;
   if (a.unit && k.unit && ((only(a.unit, 'C') && only(k.unit, 'K')) || (only(a.unit, 'K') && only(k.unit, 'C')))) {
     // a Celsius reading against kelvin: the same temperature, or the same difference
@@ -153,4 +161,30 @@ export function compareAnswers(student, key, { tol = 0.01 } = {}) {
   const slip = [3, 6, 9, 1, 2].flatMap((p) => [p, -p]).find((p) => ratio > 0 && near(ratio, 10 ** p, tol));
   if (slip != null) return { verdict: 'wrong', reason: 'units', errorType: 'units', note: `Off by a factor of ${10 ** slip}: check the unit conversion (mm to m, kN to N, MPa to Pa).`, assumed };
   return { verdict: 'wrong', reason: 'value', errorType: null, assumed };
+}
+
+// Does the question itself say which way the answer acts, so that leaving the minus out (or putting it in) is not a
+// mistake? "96 MPa" against "-96 MPa" for a bar heated between walls: yes. A bending moment, a principal stress, or a
+// question that asks for the direction: no, there the sign is part of the answer. One side must be a plain number; a
+// student who typed "+", "tensile" or "compressive" chose a direction. Returns the word for the direction, or null.
+const ASKS_WAY = /\b(whether|nature|sense|direction|sign|tensile or compressive|compressive or tensile|tension or compression|compression or tension|principal|plane stress|mohr|component|moment|residual)\b/i;
+const TWO_PARTS = /\b(composite|compound|sleeve|brass|copper|alumini?um)\b[^.]*\b(steel|brass|copper|alumini?um|iron)\b|\b(steel|iron)\b[^.]*\b(brass|copper|alumini?um)\b|\b(composite|compound|sleeve|each (?:bar|material|part))\b/i;
+export function signFromQuestion(question, student, key) {
+  const q = String(question || '').replace(/\s+/g, ' ');
+  const a = parseAnswer(student);
+  const k = parseAnswer(key);
+  if (a.value == null || k.value == null || a.value * k.value >= 0 || a.sense || k.sense) return null;
+  if (/^[^\d]*\+/.test(String(student)) || ASKS_WAY.test(q) || TWO_PARTS.test(q)) return null;
+  const dims = (a.unit || k.unit)?.dims;
+  if (!dims) return null;
+  const is = (want) => sameDims(dims, want);
+  if (is({ M: 1, L: -1, T: -2 })) {
+    const held = /\b(held|fixed|rigid(ly)?|walls?|clamped|prevented|constrained|restrained|supports?)\b/i.test(q);
+    const heated = /\b(heated|warmed)\b|temperature[^.]*\b(ris(e|es|en|ing)|rose|raised|increas\w*)\b|\b(rise|increase) (in|of) temperature\b/i.test(q);
+    const cooled = /\b(cool\w*|falls?|fell|drops?|dropped|lowered|decreas\w*)\b/i.test(q);
+    if (held && heated && !cooled) return 'compressive';
+    if (/\bcompress(ive|ed|ion)\b/i.test(q) && !/\b(tension|tensile)\b/i.test(q) && !heated && !cooled) return 'compressive';
+  }
+  if ((is({ L: 1 }) || is({})) && /\b(decrease|shortening|contraction|reduction)\b/i.test(q) && !/\b(increase|extension|elongation|change)\b/i.test(q)) return 'a decrease';
+  return null;
 }
